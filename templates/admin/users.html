@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block title %}Staff Management  USIKIMYE Admin{% endblock %}
+{% block extra_css %}
+
+
+{% endblock %}
+
+{% block content %}
+<div class="su-wrap">
+
+    <div class="su-header">
+        <div>
+            <h1 class="su-title">Staff Management</h1>
+            <p class="su-sub">Register new staff and view all accounts in one place.</p>
+        </div>
+        <a href="{{ url_for('auth.dashboard') }}" class="su-back"> Dashboard</a>
+    </div>
+
+    <div id="pageMsg" class="su-alert hidden"></div>
+
+    <!-- REGISTER FORM -->
+    <div class="su-card" id="registerCard">
+        <div class="su-card-header">
+            <div>
+                <h2 class="su-card-title">Register New Staff Member</h2>
+                <p class="su-card-desc">All fields required. Staff ID is used as the login credential.</p>
+            </div>
+            <button class="su-toggle-btn" onclick="toggleRegister()">
+                <span id="toggleLabel"> Collapse</span>
+            </button>
+        </div>
+
+        <div id="registerBody">
+            <div id="createAlert" class="su-alert hidden"></div>
+            <form id="createForm" onsubmit="submitCreate(event)">
+
+                <fieldset class="su-fieldset">
+                    <legend class="su-legend">Personal Details</legend>
+                    <div class="su-grid-4">
+                        <div class="su-fg">
+                            <label class="su-label">Full Name <span class="su-req">*</span></label>
+                            <input type="text" name="full_name" required class="su-input">
+                        </div>
+                        <div class="su-fg">
+                            <label class="su-label">Email Address <span class="su-req">*</span></label>
+                            <input type="email" name="email" required class="su-input">
+                        </div>
+                        <div class="su-fg">
+                            <label class="su-label">National ID / Passport <span class="su-req">*</span></label>
+                            <input type="text" name="id_number" required class="su-input">
+                        </div>
+                        <div class="su-fg">
+                            <label class="su-label">Nationality <span class="su-req">*</span></label>
+                            <input type="text" name="nationality" required class="su-input">
+                        </div>
+                    </div>
+                </fieldset>
+                <fieldset class="su-fieldset">
+                    <legend class="su-legend">Professional Details</legend>
+                    <div class="su-grid-2">
+                        <div class="su-fg">
+                            <label class="su-label">Area of Profession <span class="su-req">*</span></label>
+                            <input type="text" name="area_of_profession" required class="su-input">
+                        </div>
+                        <div class="su-fg">
+                            <label class="su-label">System Role <span class="su-req">*</span></label>
+                            <select name="role" required class="su-select">
+                                <option value="">Select role</option>
+                                <option value="case_officer">Case Officer</option>
+                                <option value="support_counsellor">Support Counsellor</option>
+                            </select>
+                        </div>
+                    </div>
+                </fieldset>
+                <fieldset class="su-fieldset">
+                    <legend class="su-legend">Login Credentials</legend>
+                    <div class="su-grid-3">
+                        <div class="su-fg">
+                            <label class="su-label">Staff ID <span class="su-req">*</span></label>
+                            <input type="text" name="staff_id" required class="su-input"
+                                   pattern="[A-Za-z0-9\-]{4,20}" title="4-20 alphanumeric characters or hyphens">
+                            <span class="su-hint">Used to log in. Must be unique.</span>
+                        </div>
+                        <div class="su-fg">
+                            <label class="su-label">System Username <span class="su-req">*</span></label>
+                            <input type="text" name="username" required class="su-input">
+                            <span class="su-hint">Internal identifier used in audit logs.</span>
+                        </div>
+                        <div class="su-fg">
+                            <label class="su-label">Temporary Password <span class="su-req">*</span></label>
+                            <div class="su-pw-wrap">
+                                <input type="password" name="password" id="reg_password" required class="su-input"
+                                       minlength="8">
+                                <button type="button" class="su-pw-toggle"
+                                        data-pw-toggle="reg_password">Show</button>
+                            </div>
+                        </div>
+                    </div>
+                </fieldset>
+                <div class="mt-2">
+                    <button type="submit" class="su-btn su-btn-primary" id="registerBtn">Register Staff Member</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- STAFF TABLE -->
+    <div class="su-card">
+        <div class="su-card-header">
+            <div>
+                <h2 class="su-card-title">Current Staff Accounts</h2>
+                <p class="su-card-desc">All registered staff  click Edit to update details inline.</p>
+            </div>
+            <div class="su-filter-row">
+                <select id="roleFilter" class="su-select-sm" onchange="filterUsers()">
+                    <option value="all">All Roles</option>
+                    <option value="admin">Administrator</option>
+                    <option value="case_officer">Case Officer</option>
+                    <option value="support_counsellor">Support Counsellor</option>
+                    <option value="partner_org">Partner Org</option>
+                </select>
+                <input type="text" id="searchInput" class="su-search"
+                       placeholder="Search name, username, email" onkeyup="filterUsers()">
+                <span class="su-count" id="countLabel">{{ users|length }} staff</span>
+            </div>
+        </div>
+
+        {% set role_names = {
+            'admin':             'Administrator',
+            'case_officer':      'Case Officer',
+            'support_counsellor': 'Support Counselor',
+            'partner_org':       'Partner Organisation'
+        } %}
+
+        <div class="su-table-wrap">
+            <table class="su-table" id="usersTable">
+                <thead>
+                    <tr>
+                        <th>Staff ID</th><th>Full Name</th><th>Email</th><th>Username</th>
+                        <th>National ID</th><th>Nationality</th><th>Profession</th>
+                        <th>Role</th><th>Registered</th><th class="text-center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                    <tr class="su-row" id="row-{{ u.username }}"
+                        data-role="{{ u.role }}"
+                        data-search="{{ (u.full_name ~ ' ' ~ u.username ~ ' ' ~ (u.email or ''))|lower }}">
+                        <td><code class="su-code">{{ u.get('staff_id','') }}</code></td>
+                        <td class="su-name">{{ u.get('full_name','') }}</td>
+                        <td>{% if u.get('email') %}<a href="mailto:{{ u.email }}" class="su-link">{{ u.email }}</a>{% else %}{% endif %}</td>
+                        <td class="su-mono">{{ u.username }}</td>
+                        <td class="su-muted">{{ u.get('id_number','') }}</td>
+                        <td class="su-muted">{{ u.get('nationality','') }}</td>
+                        <td class="su-muted">{{ u.get('area_of_profession','') }}</td>
+                        <td>
+                            <span class="su-role-badge su-role-{{ u.role }}">
+                                {{ role_names.get(u.role, u.role.replace('_',' ').title()) }}
+                            </span>
+                        </td>
+                        <td class="su-muted">{{ u.created_at|localtime('%Y-%m-%d') if u.created_at else '' }}</td>
+                        <td>
+                            <div class="su-actions">
+                                {% if u.role != 'admin' %}
+                                <button class="su-btn-sm su-btn-edit" data-action="edit" data-user='{{ u | tojson }}'>Edit</button>
+                                <button class="su-btn-sm su-btn-del"
+                                        onclick="openDelete('{{ u.username }}', '{{ u.get('full_name', u.username) | e }}')">Remove</button>
+                                {% else %}
+                                <span class="su-protected">Protected</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="10" class="su-empty">No staff accounts found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- EDIT MODAL -->
+<div id="editModal" class="su-modal-bg hidden" onclick="if(event.target===this)closeEdit()">
+    <div class="su-modal">
+        <div class="su-modal-hd">
+            <h3>Edit Staff Member</h3>
+            <button class="su-modal-x" onclick="closeEdit()">&#x2715;</button>
+        </div>
+        <div id="editAlert" class="su-alert hidden"></div>
+        <form id="editForm" onsubmit="submitEdit(event)" class="p-1">
+
+            <input type="hidden" name="username" id="e_username">
+            <fieldset class="su-fieldset">
+                <legend class="su-legend">Personal Details</legend>
+                <div class="su-grid-2">
+                    <div class="su-fg"><label class="su-label">Full Name</label><input type="text" name="full_name" id="e_full_name" class="su-input"></div>
+                    <div class="su-fg"><label class="su-label">Email Address</label><input type="email" name="email" id="e_email" class="su-input"></div>
+                    <div class="su-fg"><label class="su-label">National ID / Passport</label><input type="text" name="id_number" id="e_id_number" class="su-input"></div>
+                    <div class="su-fg"><label class="su-label">Nationality</label><input type="text" name="nationality" id="e_nationality" class="su-input"></div>
+                </div>
+            </fieldset>
+            <fieldset class="su-fieldset">
+                <legend class="su-legend">Professional Details</legend>
+                <div class="su-grid-2">
+                    <div class="su-fg"><label class="su-label">Area of Profession</label><input type="text" name="area_of_profession" id="e_area_of_profession" class="su-input"></div>
+                    <div class="su-fg">
+                        <label class="su-label">System Role</label>
+                        <select name="role" id="e_role" class="su-select">
+                            <option value=""> keep current </option>
+                            <option value="case_officer">Case Officer</option>
+                            <option value="support_counsellor">Support Counsellor</option>
+                            <option value="partner_org">Partner Organisation</option>
+                        </select>
+                    </div>
+                </div>
+            </fieldset>
+            <fieldset class="su-fieldset">
+                <legend class="su-legend">Login Credentials</legend>
+                <div class="su-grid-3">
+                    <div class="su-fg">
+                        <label class="su-label">Staff ID</label>
+                        <input type="text" name="staff_id" id="e_staff_id" class="su-input" pattern="[A-Za-z0-9\-]{4,20}">
+                        <span class="su-hint">Leave blank to keep current.</span>
+                    </div>
+                    <div class="su-fg">
+                        <label class="su-label">New Password</label>
+                        <div class="su-pw-wrap">
+                            <input type="password" name="new_password" id="e_password" class="su-input" minlength="8">
+                            <button type="button" class="su-pw-toggle"
+                                    data-pw-toggle="e_password">Show</button>
+                        </div>
+                        <span class="su-hint">Leave blank to keep current.</span>
+                    </div>
+                </div>
+            </fieldset>
+            <div class="su-modal-ft">
+                <button type="button" class="su-btn su-btn-secondary" onclick="closeEdit()">Cancel</button>
+                <button type="submit" class="su-btn su-btn-primary" id="editSaveBtn">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- DELETE MODAL -->
+<div id="deleteModal" class="su-modal-bg hidden" onclick="if(event.target===this)closeDelete()">
+    <div class="su-modal">
+        <div class="su-modal-hd">
+            <h3>Confirm Removal</h3>
+            <button class="su-modal-x" onclick="closeDelete()">&#x2715;</button>
+        </div>
+        <div class="p-1">
+            <p class="text-sm font-bold mb-2">You are about to permanently remove:</p>
+            <p class="text-lg mb-1" id="deleteTargetName"></p>
+            <p class="text-sm text-muted"> This action cannot be undone.</p>
+            <input type="hidden" id="deleteTargetUsername">
+            <div id="deleteAlert" class="su-alert hidden"></div>
+        </div>
+        <div class="su-modal-ft">
+            <button class="su-btn su-btn-secondary" onclick="closeDelete()">Cancel</button>
+            <button class="su-btn su-btn-danger" id="deleteConfirmBtn" onclick="submitDelete()">Yes, Remove</button>
+        </div>
+    </div>
+</div>
+{% block extra_js %}<script src="{{ url_for('static', filename='js/admin.js') }}"></script>{% endblock %}
+{% endblock %}

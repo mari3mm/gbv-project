@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Get Help — USIKIMYE{% endblock %}
+
+{% block content %}
+<div class="pub-page">
+
+  <h1>Get Help</h1>
+  <p class="pub-lead">If you are in immediate danger, call <strong>999</strong> right now. Below are support services and hotlines available to you.</p>
+
+  <div class="pub-two-col">
+    <div>
+      <div class="emg-bar">
+        <h2>National Emergency Numbers</h2>
+        <div class="emg-numbers">
+          <div class="emg-num"><strong>999</strong><span>Police / Emergency</span></div>
+          <div class="emg-num"><strong>1195</strong><span>GBV Hotline</span></div>
+          <div class="emg-num"><strong>116</strong><span>Childline Kenya</span></div>
+        </div>
+      </div>
+
+      {% if hotlines %}
+        <p class="section-label">Support Organisations</p>
+        <div class="hotline-list">
+          {% for h in hotlines %}
+          <div class="hotline-row">
+            <div>
+              <strong>{{ h.name }}</strong>
+              {% if h.category %}<span class="tag">{{ h.category }}</span>{% endif %}
+              {% if h.note %}<p>{{ h.note }}</p>{% endif %}
+            </div>
+            <a href="tel:{{ h.phone }}" class="btn btn-primary btn-small">Call {{ h.phone }}</a>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted text-center mt-4">No additional hotlines added yet.</p>
+      {% endif %}
+    </div>
+
+    <aside class="pub-sticky">
+      <div class="side-card">
+        <h3>Not ready to call?</h3>
+        <p>You can report an incident anonymously. A case officer will review your report and connect you with support.</p>
+        <a href="{{ url_for('case.report') }}" class="btn btn-primary btn-block mt-2">Report Safely &amp; Anonymously</a>
+      </div>
+      <div class="side-card side-card-danger">
+        <h3>Quick Exit</h3>
+        <p>Need to leave this page fast? Press Escape or use the Quick Exit button at the bottom of the screen.</p>
+        <button onclick="quickExit()" class="btn btn-danger btn-block mt-2">Quick Exit</button>
+      </div>
+    </aside>
+  </div>
+
+</div>
+{% endblock %}

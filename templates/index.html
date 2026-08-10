@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}USIKIMYE — You Are Not Alone{% endblock %}
+
+{% block extra_css %}{% endblock %}
+
+{% block content %}
+<div class="home-page">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-left">
+      <span class="hero-badge">Confidential &amp; Anonymous</span>
+
+      <h1 class="hero-title">You Are Not Alone</h1>
+
+      <p class="hero-subtitle">
+        Safe, anonymous reporting for Gender-Based Violence incidents.
+        No judgment. No pressure. Just support.
+      </p>
+
+      <div class="hero-stats">
+        <div class="stat">
+          <span class="stat-num">24/7</span>
+          <span class="stat-lbl">Support Available</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num">100%</span>
+          <span class="stat-lbl">Anonymous</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num">0</span>
+          <span class="stat-lbl">Judgment</span>
+        </div>
+      </div>
+
+      <div class="hero-ctas">
+        <a href="{{ url_for('case.report') }}" class="btn-hero-primary">
+          <span>Report Incident</span>
+          <span class="btn-sub">No account needed</span>
+        </a>
+        <a href="{{ url_for('case.followup') }}" class="btn-hero-secondary">
+          <span>Track Existing Case</span>
+          <span class="btn-sub">Use your Case ID</span>
+        </a>
+      </div>
+
+      <p class="hero-trust">Trusted by survivors across Kenya. Your identity is protected.</p>
+    </div>
+
+    <div class="hero-right">
+      <div class="support-circle-wrap">
+        <div class="support-circle-bg">
+          <span class="support-circle-text">We are here for you</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="features-section">
+    <div class="section-inner">
+      <p class="section-label">What We Offer</p>
+      <h2 class="section-title">Comprehensive Support for Survivors</h2>
+      <p class="section-sub">Every resource you need — private, accessible, and free.</p>
+
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon"></div>
+          <h3>Anonymous Reporting</h3>
+          <p>Report incidents without revealing your identity. No phone numbers or emails required unless you choose to share them.</p>
+          <a href="{{ url_for('case.report') }}" class="feature-link">Make a report </a>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon"></div>
+          <h3>Case Tracking</h3>
+          <p>Follow your case progress using your unique Case ID and PIN. Check status updates and communicate with support staff.</p>
+          <a href="{{ url_for('case.followup') }}" class="feature-link">Track your case </a>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon"></div>
+          <h3>Survivor Community</h3>
+          <p>Connect with others who understand. Share experiences anonymously in our moderated, safe forum space.</p>
+          <a href="{{ url_for('forum.forum') }}" class="feature-link">Join community </a>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon"></div>
+          <h3>Awareness &amp; Education</h3>
+          <p>Understand what GBV is, your legal rights in Kenya, safety tips, and myth-busting facts. Knowledge protects.</p>
+          <a href="{{ url_for('public.awareness') }}" class="feature-link">Learn more </a>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon"></div>
+          <h3>Emergency Resources</h3>
+          <p>Hotlines, shelters, hospitals, police gender desks, and NGOs across Kenya — no login needed.</p>
+          <a href="{{ url_for('public.support') }}" class="feature-link">Get help now </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TRUST -->
+  <section class="trust-section">
+    <div class="section-inner">
+      <p class="section-label">Your Safety is Our Priority</p>
+      <h2 class="section-title">Built Around Privacy &amp; Care</h2>
+
+      <div class="trust-grid">
+        <div class="trust-item">
+          <div class="trust-icon"></div>
+          <h4>End-to-End Privacy</h4>
+          <p>Your data is stored securely. We never share your information without consent.</p>
+        </div>
+        <div class="trust-item">
+          <div class="trust-icon"></div>
+          <h4>True Anonymity</h4>
+          <p>Report without creating an account. No personal data required to get help.</p>
+        </div>
+        <div class="trust-item">
+          <div class="trust-icon"></div>
+          <h4>Quick Response</h4>
+          <p>Support organizations review cases promptly. Average response time under 24 hours.</p>
+        </div>
+        <div class="trust-item">
+          <div class="trust-icon"></div>
+          <h4>Judgment-Free</h4>
+          <p>Trained staff provide supportive, non-judgmental assistance. Your story matters.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="cta-section">
+    <div class="section-inner">
+      <h2>Ready to Take the First Step?</h2>
+      <p>Reporting is the first step toward healing and justice. We are here to support you every step of the way.</p>
+      <div class="cta-buttons">
+        <a href="{{ url_for('case.report') }}" class="btn-cta-white">Report Now</a>
+        <a href="{{ url_for('public.support') }}" class="btn-cta-outline">View Resources</a>
+      </div>
+      <p class="cta-small">
+        Not ready to report?
+        <a href="{{ url_for('forum.forum') }}">Talk to the community</a> or
+        <a href="{{ url_for('public.support') }}">find immediate help</a>.
+      </p>
+    </div>
+  </section>
+
+</div>
+{% endblock %}

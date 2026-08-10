@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Send Email — USIKIMYE{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <h1>Send Email to Survivor</h1>
+  <p class="auth-subtitle">The email will be sent from the address configured in run.py.</p>
+
+  <div id="msgBox" class="alert hidden"></div>
+
+  <div class="auth-card">
+    <div class="form-group">
+      <label class="form-label">Case ID</label>
+      <input type="text" id="caseId" value="{{ request.args.get('case_id', '') }}"
+        placeholder="e.g. GBV-123456" class="form-control case-input">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Recipient Email <span class="text-danger">*</span></label>
+      <input type="email" id="toAddress" placeholder="survivor@example.com" class="form-control">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Subject</label>
+      <input type="text" id="emailSubject" placeholder="Leave blank for default subject" class="form-control">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Message <span class="text-danger">*</span></label>
+      <textarea id="emailBody" rows="7" placeholder="Write your message to the survivor here..." class="form-control"></textarea>
+      <span class="form-hint">A case reference and tracking link will be added automatically.</span>
+    </div>
+    <button onclick="sendEmail()" id="sendBtn" class="btn btn-primary btn-block">Send Email</button>
+  </div>
+
+  <p class="auth-footer"><a href="{{ url_for('auth.dashboard') }}">← Back to Dashboard</a></p>
+</div>
+
+<script>
+function sendEmail() {
+  var to   = document.getElementById('toAddress').value.trim();
+  var body = document.getElementById('emailBody').value.trim();
+  var box  = document.getElementById('msgBox');
+  var btn  = document.getElementById('sendBtn');
+  box.className = 'alert hidden';
+  if (!to || !body) {
+    box.className = 'alert alert-danger';
+    box.textContent = 'Please fill in the recipient email and message.';
+    return;
+  }
+  btn.disabled = true; btn.textContent = 'Sending…';
+  fetch('/api/counsellor/send-email', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ case_id: document.getElementById('caseId').value.trim().toUpperCase(), to:to, subject: document.getElementById('emailSubject').value.trim(), message:body })
+  })
+  .then(function(r){ return r.json(); })
+  .then(function(d){
+    box.className = 'alert ' + (d.success ? 'alert-success' : 'alert-danger');
+    box.textContent = d.success ? (d.message || 'Email sent!') : (d.error || 'Failed.');
+    if (d.success) { document.getElementById('toAddress').value=''; document.getElementById('emailSubject').value=''; document.getElementById('emailBody').value=''; }
+    btn.disabled=false; btn.textContent='Send Email';
+  })
+  .catch(function(){ box.className='alert alert-danger'; box.textContent='Network error.'; btn.disabled=false; btn.textContent='Send Email'; });
+}
+</script>
+{% endblock %}

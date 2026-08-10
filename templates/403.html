@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Access Denied - USIKIMYE{% endblock %}
+
+{% block content %}
+<div class="error-card">
+    <h2>Access Denied</h2>
+    <!-- 'message' is passed by app.py error handlers for 400, 404, 413, 429, 500 -->
+    <p>{{ message if message else 'You do not have permission to view this page.' }}</p>
+    <a href="{{ url_for('public.index') }}" class="btn btn-secondary"> Back to Home</a>
+    {% if session.user %}
+    <a href="{{ url_for('auth.dashboard') }}" class="btn btn-primary">Go to My Dashboard</a>
+    {% else %}
+    <a href="{{ url_for('auth.login') }}" class="btn btn-primary">Staff Login</a>
+    {% endif %}
+</div>
+{% endblock %}

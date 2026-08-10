@@ -1,0 +1,317 @@
+{% extends "base.html" %}
+{% block title %}Edit Organization — USIKIMYE Admin{% endblock %}
+{% block extra_css %}
+
+<style>
+  .edit-org-wrap {
+    max-width: 900px;
+    margin: 2.5rem auto;
+    padding: 0 1.5rem 4rem;
+  }
+  .edit-org-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1.75rem;
+    font-size: 0.875rem;
+  }
+  .edit-org-breadcrumb a { color: #4f46e5; text-decoration: none; font-weight: 500; }
+  .edit-org-breadcrumb a:hover { text-decoration: underline; }
+  .edit-org-breadcrumb span { color: #94a3b8; }
+
+  .edit-org-title-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .edit-org-icon {
+    width: 48px; height: 48px;
+    border-radius: 10px;
+    background: #1c3347;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .edit-org-icon svg { width: 24px; height: 24px; fill: none; stroke: #fff; stroke-width: 1.8; }
+  .edit-org-title-row h1 {
+    font-size: 1.6rem; font-weight: 700; color: #1c3347;
+    margin: 0 0 0.25rem; font-family: 'Lora', serif;
+  }
+  .edit-org-title-row p { color: #64748b; font-size: 0.9rem; margin: 0; }
+
+  .edit-org-error {
+    background: #fef2f2; border: 1px solid #fecaca;
+    border-left: 4px solid #ef4444; border-radius: 8px;
+    padding: 0.875rem 1.125rem; color: #991b1b;
+    font-size: 0.9rem; margin-bottom: 1.5rem;
+  }
+
+  .edit-section {
+    background: #fff; border: 1px solid #e2e8f0;
+    border-radius: 12px; padding: 1.75rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .edit-section-title {
+    font-size: 0.7rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    color: #94a3b8; margin-bottom: 1.25rem;
+    padding-bottom: 0.75rem; border-bottom: 1px solid #f1f5f9;
+  }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.125rem 1.5rem; }
+  .form-grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+  .field-label { display: block; font-size: 0.8rem; font-weight: 600; color: #374151; margin-bottom: 0.4rem; }
+  .field-label .req { color: #ef4444; margin-left: 2px; }
+  .field-label .opt { color: #94a3b8; font-weight: 400; font-size: 0.75rem; }
+
+  .field-input {
+    width: 100%; padding: 0.55rem 0.875rem;
+    font-size: 0.9rem; color: #1e293b; background: #fff;
+    border: 1px solid #d1d5db; border-radius: 7px;
+    transition: border-color 0.15s, box-shadow 0.15s; font-family: inherit;
+  }
+  .field-input:focus { outline: none; border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79,70,229,0.1); }
+  .field-input:disabled { background: #f8fafc; color: #94a3b8; cursor: not-allowed; border-color: #e2e8f0; }
+  .field-hint { margin-top: 0.3rem; font-size: 0.75rem; color: #94a3b8; }
+
+  .username-field-wrap { position: relative; }
+  .username-field-wrap .field-input { padding-left: 1.6rem; }
+  .username-prefix {
+    position: absolute; left: 0.75rem; top: 50%;
+    transform: translateY(-50%); color: #94a3b8; font-size: 0.9rem; pointer-events: none;
+  }
+
+  .account-info-strip { display: flex; gap: 2.5rem; flex-wrap: wrap; }
+  .account-stat-label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; margin-bottom: 0.25rem; }
+  .account-stat-value { font-size: 0.9rem; font-weight: 600; color: #1e293b; }
+  .status-active { display: inline-flex; align-items: center; gap: 0.35rem; color: #059669; }
+  .status-dot { width: 7px; height: 7px; background: #10b981; border-radius: 50%; display: inline-block; }
+
+  .access-note {
+    background: #f8fafc; border: 1px solid #e2e8f0;
+    border-left: 3px solid #1c3347; border-radius: 0 8px 8px 0;
+    padding: 0.875rem 1.125rem; font-size: 0.85rem; color: #475569; line-height: 1.6;
+  }
+  .access-note strong { color: #1c3347; display: block; margin-bottom: 0.35rem; font-weight: 600; }
+
+  .action-bar {
+    display: flex; align-items: center; gap: 0.75rem;
+    padding: 1.125rem 1.5rem; background: #f8fafc;
+    border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 1.25rem;
+  }
+  .btn-save {
+    background: #1c3347; color: #fff; border: none;
+    padding: 0.6rem 1.5rem; border-radius: 7px;
+    font-size: 0.9rem; font-weight: 600; cursor: pointer; font-family: inherit;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .btn-save:hover { background: #152736; transform: translateY(-1px); }
+  .btn-cancel-link {
+    color: #64748b; font-size: 0.875rem; text-decoration: none;
+    font-weight: 500; padding: 0.6rem 1rem; border-radius: 7px;
+    border: 1px solid #e2e8f0; background: #fff; transition: background 0.12s;
+  }
+  .btn-cancel-link:hover { background: #f1f5f9; }
+
+  .danger-zone {
+    background: #fff; border: 1px solid #fecaca;
+    border-radius: 12px; padding: 1.5rem 1.75rem;
+  }
+  .danger-zone-title {
+    font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.08em; color: #ef4444; margin-bottom: 1rem;
+    padding-bottom: 0.75rem; border-bottom: 1px solid #fee2e2;
+  }
+  .danger-zone-row {
+    display: flex; align-items: center;
+    justify-content: space-between; flex-wrap: wrap; gap: 1rem;
+  }
+  .danger-zone-desc { font-size: 0.875rem; color: #64748b; max-width: 520px; }
+  .danger-zone-desc strong { color: #1e293b; display: block; margin-bottom: 0.25rem; font-weight: 600; }
+  .btn-remove {
+    background: #fff; color: #dc2626; border: 1.5px solid #fca5a5;
+    padding: 0.55rem 1.25rem; border-radius: 7px; font-size: 0.875rem;
+    font-weight: 600; cursor: pointer; font-family: inherit; white-space: nowrap;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .btn-remove:hover { background: #fef2f2; border-color: #ef4444; }
+
+  .info-grid-split { display: grid; grid-template-columns: 200px 1fr; gap: 1.5rem; align-items: start; }
+
+  @media (max-width: 640px) {
+    .form-grid, .form-grid-3 { grid-template-columns: 1fr; }
+    .edit-org-title-row { flex-direction: column; }
+    .danger-zone-row { flex-direction: column; align-items: flex-start; }
+    .info-grid-split { grid-template-columns: 1fr; }
+    .account-info-strip { gap: 1.25rem; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="editOrgRoot"
+     data-org-username="{{ org.username }}"
+     data-delete-url="{{ url_for('admin.organisation_delete') }}"
+     class="hidden"></div>
+
+<div class="edit-org-wrap">
+
+  <!-- Breadcrumb -->
+  <nav class="edit-org-breadcrumb">
+    <a href="{{ url_for('auth.admin_orgs') }}">Organizations</a>
+    <span>/</span>
+    <span>{{ org.full_name or org.username }}</span>
+  </nav>
+
+  <!-- Page title -->
+  <div class="edit-org-title-row">
+    <div class="edit-org-icon">
+      <svg viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M3 10h18M3 7l9-4 9 4M4 10v11M20 10v11M8 10v11M12 10v11M16 10v11"/></svg>
+    </div>
+    <div>
+      <h1>Edit Organization</h1>
+      <p>Update partner organization details and contact information</p>
+    </div>
+  </div>
+
+  {% if error %}
+  <div class="edit-org-error"><strong>Error:</strong> {{ error }}</div>
+  {% endif %}
+
+  <form method="POST">
+
+    <!-- Identity -->
+    <div class="edit-section">
+      <div class="edit-section-title">Organization Identity</div>
+      <div class="form-grid">
+
+        <div>
+          <label class="field-label">Organization Username</label>
+          <div class="username-field-wrap">
+            <span class="username-prefix">@</span>
+            <input type="text" value="{{ org.username }}" disabled class="field-input">
+          </div>
+          <p class="field-hint">Username cannot be changed after registration</p>
+        </div>
+
+        <div>
+          <label for="full_name" class="field-label">Organization Name <span class="req">*</span></label>
+          <input type="text" id="full_name" name="full_name"
+                 value="{{ org.full_name or '' }}"
+                 placeholder="Official organization name"
+                 class="field-input">
+        </div>
+
+        <div>
+          <label for="email" class="field-label">Contact Email</label>
+          <input type="email" id="email" name="email"
+                 value="{{ org.email or '' }}"
+                 placeholder="contact@organization.org"
+                 class="field-input">
+        </div>
+
+        <div>
+          <label for="area_of_profession" class="field-label">Organization Type</label>
+          <input type="text" id="area_of_profession" name="area_of_profession"
+                 value="{{ org.area_of_profession or '' }}"
+                 placeholder="e.g. NGO, Shelter, Hospital, Legal Clinic"
+                 class="field-input">
+          <p class="field-hint">Type of services or primary focus area</p>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Location & Registration -->
+    <div class="edit-section">
+      <div class="edit-section-title">Location &amp; Registration</div>
+      <div class="form-grid form-grid-3">
+
+        <div>
+          <label for="nationality" class="field-label">Country / Region of Operation</label>
+          <input type="text" id="nationality" name="nationality"
+                 value="{{ org.nationality or '' }}"
+                 placeholder="e.g. Kenya, Uganda"
+                 class="field-input">
+        </div>
+
+        <div>
+          <label for="staff_id" class="field-label">Registration Number / ID</label>
+          <input type="text" id="staff_id" name="staff_id"
+                 value="{{ org.staff_id or '' }}"
+                 placeholder="e.g. ORG-2024-001"
+                 class="field-input">
+        </div>
+
+        <div>
+          <label for="id_number" class="field-label">Additional ID <span class="opt">(optional)</span></label>
+          <input type="text" id="id_number" name="id_number"
+                 value="{{ org.id_number or '' }}"
+                 placeholder="e.g. Tax ID, Business License"
+                 class="field-input">
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Account info -->
+    <div class="edit-section">
+      <div class="edit-section-title">Account Status</div>
+      <div class="info-grid-split">
+
+        <div class="account-info-strip account-info-strip-col">
+          <div>
+            <div class="account-stat-label">Registered</div>
+            <div class="account-stat-value">
+              {{ org.created_at|localtime('%b %d, %Y at %H:%M') if org.created_at else 'N/A' }}
+            </div>
+          </div>
+          <div>
+            <div class="account-stat-label">Account Status</div>
+            <div class="account-stat-value status-active">
+              <span class="status-dot"></span> Active
+            </div>
+          </div>
+        </div>
+
+        <div class="access-note">
+          <strong>Organization Access Permissions</strong>
+          This organization can receive case referrals from Case Officers, access their assigned cases,
+          and receive content shares from admin. They manage their own account credentials and may
+          submit content for admin review before publication.
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Buttons -->
+    <div class="action-bar">
+      <button type="submit" class="btn-save">Save Changes</button>
+      <a href="{{ url_for('auth.admin_orgs') }}" class="btn-cancel-link">Cancel</a>
+    </div>
+
+  </form>
+
+  <!-- Danger Zone -->
+  <div class="danger-zone">
+    <div class="danger-zone-title">Danger Zone</div>
+    <div class="danger-zone-row">
+      <div class="danger-zone-desc">
+        <strong>Remove Organization from System</strong>
+        This action is permanent and cannot be undone. The organization account and all associated
+        data — including case referrals and messages — will be permanently deleted.
+      </div>
+      <button onclick="confirmDelete()" class="btn-remove">Remove Organization</button>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+{% endblock %}

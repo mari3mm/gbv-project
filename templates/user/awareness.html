@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Awareness — USIKIMYE{% endblock %}
+
+{% block content %}
+<div class="pub-page-md">
+
+  <h1>Awareness &amp; Resources</h1>
+  <p class="pub-lead">Educational articles and resources about gender-based violence, your rights, and how to get help.</p>
+
+  {% if posts %}
+    {% for post in posts %}
+    <article class="awareness-article">
+      <h2>{{ post.title }}</h2>
+      <p class="pub-date">Published {{ post.created_at | localtime }}{% if post.created_by %} &middot; {{ post.created_by }}{% endif %}</p>
+      <div class="body">{{ post.body | replace('\n', '<br>') | safe }}</div>
+    </article>
+    {% endfor %}
+  {% else %}
+    <div class="empty-state">
+      <p>No articles published yet. Check back soon.</p>
+    </div>
+  {% endif %}
+
+</div>
+{% endblock %}

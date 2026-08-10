@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Edit User — USIKIMYE Admin{% endblock %}
+
+{% block content %}
+<div id="editUserRoot"
+  data-username="{{ user.username }}"
+  data-display-name="{{ user.full_name or user.username }}"
+  data-delete-url="{{ url_for('auth.delete_staff') }}"
+  data-users-url="{{ url_for('auth.admin_users') }}"
+  class="hidden"></div>
+
+<div class="admin-container">
+  <div class="mb-2">
+    <a href="{{ url_for('auth.admin_users') }}" class="breadcrumb-link">← Back to Users</a>
+  </div>
+
+  <div class="auth-card">
+    <h1>Edit Staff User</h1>
+    <p class="pub-lead">Update account details for <strong>{{ user.full_name or user.username }}</strong></p>
+
+    {% if error %}
+    <div class="alert alert-danger mb-4">{{ error }}</div>
+    {% endif %}
+
+    <form method="POST">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          <input type="text" value="@{{ user.username }}" disabled class="form-control">
+          <span class="form-hint">Username cannot be changed</span>
+        </div>
+        <div class="form-group">
+          <label for="full_name" class="form-label">Full Name <span class="req">*</span></label>
+          <input type="text" id="full_name" name="full_name" value="{{ user.full_name or '' }}"
+            placeholder="e.g., Jane Wanjiku Kamau" class="form-control">
+        </div>
+        <div class="form-group">
+          <label for="email" class="form-label">Email Address</label>
+          <input type="email" id="email" name="email" value="{{ user.email or '' }}"
+            placeholder="e.g., jane@usikimye.org" class="form-control">
+        </div>
+        <div class="form-group">
+          <label for="staff_id" class="form-label">Staff ID</label>
+          <input type="text" id="staff_id" name="staff_id" value="{{ user.staff_id or '' }}"
+            placeholder="e.g., SS-2024-001" class="form-control">
+          <span class="form-hint">Staff ID is also used as the login credential</span>
+        </div>
+        <div class="form-group">
+          <label for="id_number" class="form-label">National ID / Passport</label>
+          <input type="text" id="id_number" name="id_number" value="{{ user.id_number or '' }}"
+            placeholder="e.g., 12345678" class="form-control">
+        </div>
+        <div class="form-group">
+          <label for="nationality" class="form-label">Nationality</label>
+          <input type="text" id="nationality" name="nationality" value="{{ user.nationality or '' }}"
+            placeholder="e.g., Kenyan" class="form-control">
+        </div>
+        <div class="form-group">
+          <label for="area_of_profession" class="form-label">Area of Profession</label>
+          <input type="text" id="area_of_profession" name="area_of_profession"
+            value="{{ user.area_of_profession or '' }}" placeholder="e.g., Social Work, Law, Counselling"
+            class="form-control">
+        </div>
+        <div class="form-group">
+          <label for="role" class="form-label">System Role <span class="req">*</span></label>
+          <select id="role" name="role" class="form-control">
+            <option value="admin"              {% if user.role == 'admin' %}selected{% endif %}>Administrator</option>
+            <option value="case_officer"       {% if user.role == 'case_officer' %}selected{% endif %}>Case Officer</option>
+            <option value="support_counsellor" {% if user.role == 'support_counsellor' %}selected{% endif %}>Support Counsellor</option>
+            <option value="partner_org"        {% if user.role == 'partner_org' %}selected{% endif %}>Partner Organization</option>
+          </select>
+          <span class="form-hint">Changing role immediately changes system access permissions</span>
+        </div>
+      </div>
+
+      <div class="info-grid-split mt-4 mb-4">
+        <div>
+          <div class="account-stat-label">Registered</div>
+          <div class="account-stat-value">{{ user.created_at|localtime if user.created_at else 'N/A' }}</div>
+        </div>
+        <div>
+          <div class="account-stat-label">Status</div>
+          <div class="account-stat-value status-active"><span class="status-dot"></span> Active</div>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <button type="submit" class="btn btn-primary btn-save">Save Changes</button>
+        <a href="{{ url_for('auth.admin_users') }}" class="btn-cancel-link">Cancel</a>
+      </div>
+    </form>
+
+    {% if user.username != session.user.username %}
+    <div class="danger-zone mt-4">
+      <div class="danger-zone-title">Danger Zone</div>
+      <div class="danger-zone-row">
+        <p class="danger-zone-desc">Permanently removes this user and cannot be undone.</p>
+        <button onclick="confirmDelete()" class="btn btn-danger">Remove User from System</button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% block extra_js %}<script src="{{ url_for('static', filename='js/admin.js') }}"></script>{% endblock %}
+{% endblock %}

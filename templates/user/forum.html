@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Community Forum — USIKIMYE{% endblock %}
+
+{% block content %}
+<div class="pub-page">
+
+  <h1>Community Forum</h1>
+  <p class="pub-lead">A safe space to share your story, ask questions, and support others. Posts are anonymous unless you add a name.</p>
+
+  <div class="pub-two-col flip">
+
+    <aside class="pub-sticky">
+      <div class="forum-compose">
+        <h3>Share Your Story or Question</h3>
+
+        <div id="postOk"  class="alert alert-success hidden"></div>
+        <div id="postErr" class="alert alert-danger  hidden"></div>
+
+        <div class="form-group">
+          <label class="form-label">Your message <span class="text-danger">*</span></label>
+          <textarea id="postContent" class="form-control" rows="5" maxlength="5000" placeholder="Share what's on your mind. You are not alone." oninput="var c=document.getElementById('frmCharCount');if(c)c.textContent=this.value.length+' / 5,000'"></textarea>
+          <small id="frmCharCount" style="color:#888;font-size:12px;">0 / 5,000</small>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Name <span class="text-muted">(optional)</span></label>
+          <input type="text" id="postNickname"
+            value="{% if counselor_mode %}{{ counselor_username }}{% endif %}"
+            {% if counselor_mode %}readonly{% endif %}
+            class="form-control" placeholder="Leave blank to post anonymously">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Category</label>
+          <select id="postCategory" class="form-control">
+            <option value="General">General</option>
+            <option value="Support">Seeking Support</option>
+            <option value="Question">Question</option>
+            <option value="Story">My Story</option>
+            <option value="Resources">Resources</option>
+          </select>
+        </div>
+        <button onclick="submitPost()" class="btn btn-primary btn-block">
+          {% if counselor_mode %}Publish Post{% else %}Submit for Review{% endif %}
+        </button>
+        {% if not counselor_mode %}
+          <p class="form-hint text-center mt-2">Posts are reviewed before appearing.</p>
+        {% endif %}
+      </div>
+    </aside>
+
+    <div>
+      {% if posts %}
+        {% for post in posts %}
+        <div class="forum-post">
+          <div class="forum-post-meta">
+            <div>
+              <strong>{{ post.nickname or 'Anonymous' }}</strong>
+              {% if post.is_counselor_post %}
+                <span class="badge badge-success ml-1">Counsellor</span>
+              {% endif %}
+              <span class="badge badge-neutral ml-1">{{ post.category }}</span>
+            </div>
+            <time>{{ post.created_at | localtime }}</time>
+          </div>
+          <p>{{ post.content }}</p>
+
+          {% if counselor_mode or (session.user and session.user.role == 'admin') %}
+            <div class="mb-2">
+              <button onclick="deletePost('{{ post._id }}')" class="btn btn-danger btn-small btn-xs">Delete</button>
+            </div>
+          {% endif %}
+
+          {% if post.comments %}
+          <div class="forum-comments">
+            {% for c in post.comments %}
+            <div class="forum-comment">
+              <strong>{{ c.nickname or 'Anonymous' }}</strong>
+              <time>{{ c.created_at | localtime }}</time>
+              <p>{{ c.content }}</p>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          <div class="forum-reply">
+            <input type="text" id="cname-{{ loop.index }}" class="reply-name" placeholder="Your name (optional)">
+            <input type="text" id="ctext-{{ loop.index }}" class="reply-text" placeholder="Write a reply...">
+            <button onclick="submitComment('{{ post._id }}', {{ loop.index }})" class="btn btn-secondary btn-small">Reply</button>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state">
+          <p>No posts yet. Be the first to share.</p>
+        </div>
+      {% endif %}
+    </div>
+
+  </div>
+</div>
+
+<script>
+function submitPost() {
+  var ok  = document.getElementById('postOk');
+  var err = document.getElementById('postErr');
+  var content = document.getElementById('postContent').value.trim();
+  ok.classList.add('hidden'); err.classList.add('hidden');
+  if (!content) { err.textContent = 'Please write something before posting.'; err.classList.remove('hidden'); return; }
+  if (content.length > 5000) { err.textContent = 'Post is too long (maximum 5,000 characters).'; err.classList.remove('hidden'); return; }
+  fetch('/forum/post', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content: content, nickname: document.getElementById('postNickname').value.trim(), category: document.getElementById('postCategory').value })
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    if (d.success) {
+      ok.textContent = d.message || 'Post submitted!'; ok.classList.remove('hidden');
+      document.getElementById('postContent').value = '';
+      setTimeout(function() { location.reload(); }, 2000);
+    } else {
+      err.textContent = (d.errors || [d.error || 'Failed']).join(', '); err.classList.remove('hidden');
+    }
+  });
+}
+function submitComment(postId, idx) {
+  var text = document.getElementById('ctext-' + idx);
+  if (!text || !text.value.trim()) return;
+  var name = document.getElementById('cname-' + idx);
+  fetch('/forum/comment', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ post_id: postId, content: text.value.trim(), nickname: name ? name.value.trim() : '' })
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(d) { if (d.success) location.reload(); });
+}
+function deletePost(id) {
+  if (!confirm('Delete this post?')) return;
+  fetch('/admin/forum/delete', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ post_id: id })
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(d) { if (d.success) location.reload(); });
+}
+</script>
+{% endblock %}

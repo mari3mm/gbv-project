@@ -1,0 +1,901 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — USIKIMYE{% endblock %}
+{% block extra_css %}
+
+{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+
+    <div class="dashboard-header">
+        <div class="header-content">
+            <h1>System Administrator Dashboard</h1>
+            <p class="welcome-text">
+                Welcome, {{ session.user.full_name or session.user.username }}
+                <small class="opacity-0-6">[{{ session.user.staff_id }}]</small>
+            </p>
+            <p class="role-note">Administrator</p>
+        </div>
+        <div class="header-actions">
+            <div class="stats-summary">
+                <div class="stat-badge received">{{ new_count }} Received</div>
+                <div class="stat-badge review">{{ review_count }} Under Review</div>
+                <div class="stat-badge closed">{{ closed_count }} Closed</div>
+            </div>
+            <a href="{{ url_for('auth.admin_users') }}" class="btn btn-secondary">View All Staff</a>
+            <button class="btn btn-secondary" data-action="refresh">Refresh</button>
+        </div>
+    </div>
+
+    <!-- Primary Tabs -->
+    <div class="tab-nav primary-tabs">
+        <button class="tab-btn active" data-target="cases">
+            Cases
+            {% if unassigned_cases %}<span class="tab-badge">{{ unassigned_cases|length }}</span>{% endif %}
+        </button>
+        <button class="tab-btn" data-target="organizations">
+            Organizations
+            {% if pending_partner_content %}<span class="tab-badge">{{ pending_partner_content|length }}</span>{% endif %}
+        </button>
+        <button class="tab-btn" data-target="system-mgmt">
+            System Mgmt
+            {% if pending_posts %}<span class="tab-badge">{{ pending_posts|length }}</span>{% endif %}
+        </button>
+        <button class="tab-btn" data-target="forwarded">
+            Forwarded Resources
+            {% if forwarded_resources_pending %}<span class="tab-badge">{{ forwarded_resources_pending|length }}</span>{% endif %}
+        </button>
+        <button class="tab-btn" data-target="admin-messages">
+            Messages
+            <span class="tab-badge hidden" id="adminMsgBadge"></span>
+        </button>
+    </div>
+
+    <!-- CASES -->
+    <div class="primary-panel panel active" data-panel="cases">
+
+        <div class="tab-nav secondary-tabs">
+            <button class="tab-btn active" data-target="unassigned">
+                Unassigned
+                {% if unassigned_cases %}<span class="tab-badge">{{ unassigned_cases|length }}</span>{% endif %}
+            </button>
+            <button class="tab-btn" data-target="assigned">Assigned</button>
+            <button class="tab-btn" data-target="solved">
+                Solved / Closed
+                {% if pending_closures %}<span class="tab-badge">{{ pending_closures|length }}</span>{% endif %}
+            </button>
+        </div>
+
+        <div class="secondary-panel panel active" data-panel="unassigned">
+            <p class="mb-1"><strong>Cases awaiting assignment.</strong> Assign a Case Officer to begin processing.</p>
+
+            {% if unassigned_cases %}
+            {% for case in unassigned_cases %}
+            {% set rl = case.get('risk_level','') %}
+            <div class="card-purple">
+                <div class="flex flex-wrap gap-1">
+                    <div>
+                        <span class="case-id">{{ case.case_id }}</span>
+                        {% if case.get('referred_by_partner') %}<span class="badge-info">PARTNER REFERRAL</span>{% endif %}
+                        {% if case.get('emergency_flag') == 'yes' %}<span class="badge-info">EMERGENCY</span>{% endif %}
+                        {% if rl %}<span class="risk-badge risk-{{ rl.lower() }}">{{ rl }}</span>{% endif %}
+                    </div>
+                    <span class="text-light-gray">{{ case.created_at|localtime }}</span>
+                </div>
+                {% if case.get('referred_by_org') %}
+                <p class="text-sm text-gray">Referred by: <strong>{{ case.referred_by_org }}</strong></p>
+                {% endif %}
+                {% if case.get('description') %}
+                <p class="text-sm text-gray-bg-cu">{{ case.description[:160] }}</p>
+                {% endif %}
+                <div class="flex flex-wrap gap-1">
+                    <button class="btn btn-small btn-primary" onclick="openAssignModal('{{ case.case_id }}')">Assign Officer</button>
+                    <button class="btn btn-small btn-view" onclick="openCaseDetail('{{ case.case_id }}')">View</button>
+                    <button class="btn btn-small btn-danger" onclick="adminDeleteCase('{{ case.case_id }}')">Delete</button>
+                </div>
+            </div>
+            {% endfor %}
+            {% else %}
+            <div class="empty-feed"><p>All cases are assigned.</p></div>
+            {% endif %}
+        </div>
+
+        <div class="secondary-panel panel" data-panel="assigned">
+            <p class="mb-1"><strong>Active cases assigned to Case Officers.</strong> Reassign or view details below.</p>
+
+            {% if pending_partner_approvals %}
+            <div class="card-purple mb-1">
+                <h3 class="text-sm text-gray-m-cus">Awaiting Partner Approval — {{ pending_partner_approvals|length }}</h3>
+                <p class="mb-1">These cases have been submitted to a partner organisation and are waiting for their acceptance or rejection.</p>
+                {% for case in pending_partner_approvals %}
+                <div class="flex flex-wrap gap-1" style="margin-bottom:0.5rem">
+                    <span class="case-id">{{ case.case_id }}</span>
+                    <span class="text-gray">Partner: <strong>{{ case.referred_partner or '—' }}</strong></span>
+                    <button class="btn btn-small btn-view" onclick="openCaseDetail('{{ case.case_id }}')">View</button>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="dashboard-filters">
+                <div class="filter-group">
+                    <label>Status:</label>
+                    <select id="assignedStatusFilter" onchange="filterAssignedCases()">
+                        <option value="all">All Active</option>
+                        <option value="pending_review">Pending Review</option>
+                        <option value="assigned">Assigned</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="referred">Referred</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Search:</label>
+                    <input type="text" id="assignedSearchInput" placeholder="Case ID or keyword" onkeyup="filterAssignedCases()">
+                </div>
+            </div>
+
+            <div class="table-container">
+                <table class="data-table dashboard-table" id="assignedCasesTable">
+                    <thead>
+                        <tr>
+                            <th>Case ID</th><th>GBV Type</th><th>Date</th>
+                            <th>Risk</th><th>Status</th><th>Assigned Officer</th><th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for case in cases if case.get('assigned_officer') and case.status in ['assigned', 'in_progress', 'referred', 'pending_review'] %}
+                    <tr data-status="{{ case.status }}" data-case-id="{{ case.case_id }}" id="assigned-row-{{ case.case_id }}">
+                        <td>
+                            <span class="case-id">{{ case.case_id }}</span>
+                            {% if case.status == 'pending_review' %}<span class="badge-new">NEW</span>{% endif %}
+                        </td>
+                        <td>{{ case.gbv_type }}</td>
+                        <td>{{ case.created_at|localtime('%b %d, %Y') }}<br><small>{{ case.created_at|localtime('%H:%M') }}</small></td>
+                        <td><span class="font-bold text-dark">{{ case.get('risk_level','') }}</span></td>
+                        <td><span class="status-badge status-{{ case.status.lower().replace(' ','-') }}">{{ case.status }}</span></td>
+                        <td>
+                            {% set cur_off = officer_list|selectattr('username','equalto',case.assigned_officer)|first %}
+                            <div class="assignee-chip">
+                                <span>{{ cur_off.full_name if cur_off else case.assigned_officer }}</span>
+                                {% if cur_off %}<small class="font-bold text-dark">· {{ cur_off.active_cases }} active</small>{% endif %}
+                            </div>
+                            <button class="btn btn-small btn-secondary" onclick="openAssignModal('{{ case.case_id }}', '{{ case.assigned_officer }}')">Reassign</button>
+                        </td>
+                        <td class="flex flex-wrap gap-1">
+                            <button class="btn btn-small btn-view" onclick="openCaseDetail('{{ case.case_id }}')">View</button>
+                            <button class="btn btn-small btn-danger" onclick="adminDeleteCase('{{ case.case_id }}')">Delete</button>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="7" class="no-data"><p>No actively assigned cases.</p></td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="secondary-panel panel" data-panel="solved">
+
+            {% if pending_closures %}
+            <div class="card-purple">
+                <h3 class="text-sm text-gray-m-cus">Closure Queue — {{ pending_closures|length }} Pending</h3>
+                <p class="mb-1">Case Officers have requested closure. Approve or reject each request.</p>
+                <div class="flex flex-wrap gap-1">
+                    {% for case in pending_closures %}
+                    <div class="border-warning-box" id="cl-card-{{ case.case_id }}">
+                        <div class="flex flex-wrap gap-1-p-custom-bg-custom">
+                            <div><span class="case-id">{{ case.case_id }}</span> <span class="text-gray">{{ case.get('gbv_type','') }}</span></div>
+                            <span class="status-badge status-{{ case.status.lower().replace(' ','-') }}">{{ case.status }}</span>
+                        </div>
+                        <div class="p-1">
+                            <p class="text-gray">Requested by <strong>{{ case.get('closure_requested_by','') }}</strong></p>
+                            <blockquote class="m-0-text-custom-color-custo">{{ case.get('closure_note','') }}</blockquote>
+                        </div>
+                        <div class="p-1-flex">
+                            <button class="btn btn-primary btn-small" onclick="closureDecision('{{ case.case_id }}','approve')">Approve &amp; Close</button>
+                            <button class="btn btn-small" onclick="closureDecision('{{ case.case_id }}','reject')">Reject</button>
+                            <button class="btn btn-small btn-view" onclick="openCaseDetail('{{ case.case_id }}')">View Case</button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <h3 class="text-sm text-gray">Resolved &amp; Closed Cases</h3>
+            <div class="table-container">
+                <table class="data-table dashboard-table" id="solvedCasesTable">
+                    <thead>
+                        <tr><th>Case ID</th><th>GBV Type</th><th>Date</th><th>Risk</th><th>Status</th><th>Officer</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody>
+                    {% for case in cases if case.status in ('closed', 'resolved') %}
+                    <tr id="solved-row-{{ case.case_id }}">
+                        <td><span class="case-id">{{ case.case_id }}</span></td>
+                        <td>{{ case.gbv_type }}</td>
+                        <td>{{ case.created_at|localtime('%b %d, %Y') }}<br><small>{{ case.created_at|localtime('%H:%M') }}</small></td>
+                        <td><span class="font-bold text-dark">{{ case.get('risk_level','') }}</span></td>
+                        <td><span class="status-badge status-{{ case.status.lower().replace(' ','-') }}">{{ case.status }}</span></td>
+                        <td>
+                            {% if case.get('assigned_officer') %}
+                            {% set o = officer_list|selectattr('username','equalto',case.assigned_officer)|first %}
+                            {{ o.full_name if o else case.assigned_officer }}
+                            {% endif %}
+                        </td>
+                        <td class="flex flex-wrap gap-1">
+                            <button class="btn btn-small btn-view" onclick="openCaseDetail('{{ case.case_id }}')">View</button>
+                            <button class="btn btn-small btn-danger" onclick="adminDeleteCase('{{ case.case_id }}')">Delete</button>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="7" class="no-data"><p>No resolved or closed cases yet.</p></td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ORGANIZATIONS -->
+    <div class="primary-panel panel" data-panel="organizations">
+
+        <div class="tab-nav secondary-tabs">
+            <button class="tab-btn active" data-target="partner-exchange">
+                Partner Content Exchange
+                {% if pending_partner_content %}<span class="tab-badge">{{ pending_partner_content|length }}</span>{% endif %}
+            </button>
+            <button class="tab-btn" data-target="org-list">
+                Organizations
+                {% if partner_list %}<span class="tab-badge">{{ partner_list|length }}</span>{% endif %}
+            </button>
+        </div>
+
+        <div class="secondary-panel panel active" data-panel="partner-exchange">
+            <div class="grid exchange-grid">
+
+                <div class="card-purple">
+                    <h3 class="text-sm text-gray-m-cus">Incoming from Organizations</h3>
+                    <p class="mb-1">Content submitted by partner orgs. Accept to route or reject.</p>
+                    {% if pending_partner_content %}
+                    {% for item in pending_partner_content %}
+                    <div class="post-card" id="pc-{{ item._id }}">
+                        <div class="post-header">
+                            <div class="author-info">
+                                <strong>{{ item.org_name or item.submitted_by }}</strong>
+                                <span class="post-category badge-category">{{ item.category }}</span>
+                                <span class="post-date">{{ item.created_at|localtime('%b %d, %Y') if item.get('created_at') else '' }}</span>
+                            </div>
+                            <span class="post-badge">Pending</span>
+                        </div>
+                        <h4 class="mb-1-text-custom">{{ item.title }}</h4>
+                        <p class="post-content">{{ item.body }}</p>
+                        {% if item.get('link') %}
+                        <p class="text-xs"><a href="{{ item.link }}" target="_blank">{{ item.link }}</a></p>
+                        {% endif %}
+                        <div class="post-actions">
+                            <button class="btn btn-small btn-primary" onclick="approvePartnerContent('{{ item._id }}')">Accept &amp; Route</button>
+                            <button class="btn btn-small btn-danger" onclick="rejectPartnerContent('{{ item._id }}')">Reject</button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <div class="empty-feed"><p>No incoming submissions.</p></div>
+                    {% endif %}
+                </div>
+
+                <div class="card-purple">
+                    <h3 class="text-sm text-gray-m-cus">Send Case to Organization</h3>
+                    <p class="mb-1">Forward an active case to a partner org for external handling.</p>
+                    <div class="card-purple">
+                        <div class="form-group">
+                            <label>Select Case</label>
+                            <select id="sendCaseId" class="form-select">
+                                <option value="">— Choose a case —</option>
+                                {% for case in cases if case.get('assigned_officer') and case.status not in ('closed', 'resolved') %}
+                                <option value="{{ case.case_id }}">{{ case.case_id }} — {{ case.gbv_type }} ({{ case.status }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Send to Organization</label>
+                            <select id="sendToOrg" class="form-select">
+                                <option value="">— Choose organization —</option>
+                                {% for org in partner_list %}
+                                <option value="{{ org.username }}">{{ org.full_name or org.username }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Note (optional)</label>
+                            <textarea id="sendCaseNote" class="form-textarea" rows="2" placeholder="Any context for the organization"></textarea>
+                        </div>
+                        <button class="btn btn-primary" onclick="sendCaseToOrg()">Send to Organization</button>
+                        <p id="sendCaseFeedback" class="form-feedback hidden"></p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="secondary-panel panel" data-panel="org-list">
+            <div class="flex flex-wrap gap-1">
+                <div>
+                    <h2 class="section-title">Partner Organisations</h2>
+                    <p class="text-sm">Only Admins can register partner organisations.</p>
+                </div>
+                <button class="btn btn-primary" onclick="openAddOrgModal()">+ Add Organisation</button>
+            </div>
+            {% if partner_list %}
+            <div class="org-grid">
+                {% for org in partner_list %}
+                <div class="org-card">
+                    <div class="org-card-header">
+                        <div class="org-avatar">{{ (org.full_name or org.username)[0].upper() }}</div>
+                        <div>
+                            <div class="org-name">{{ org.full_name or org.username }}</div>
+                            <div class="org-username">@{{ org.username }}</div>
+                        </div>
+                    </div>
+                    {% if org.email %}<div class="org-detail">Email: {{ org.email }}</div>{% endif %}
+                    {% if org.area_of_profession %}<div class="org-detail">Type: {{ org.area_of_profession }}</div>{% endif %}
+                    {% if org.staff_id %}<div class="org-detail">ID: {{ org.staff_id }}</div>{% endif %}
+                    {% if org.nationality %}<div class="org-detail">Country: {{ org.nationality }}</div>{% endif %}
+                    <div class="org-detail">
+                        <span class="text-gray">Counsellor:</span>
+                        {% if org.assigned_counsellor %}
+                        <span class="badge-success-sm">{{ org.assigned_counsellor_name or org.assigned_counsellor }}</span>
+                        {% else %}
+                        <span class="text-light-gray">None assigned</span>
+                        {% endif %}
+                    </div>
+                    <div class="org-actions">
+                        <a href="{{ url_for('auth.admin_edit_org', org_username=org.username) }}" class="btn btn-small btn-secondary">Edit</a>
+                        <button class="btn btn-small btn-primary"
+                                onclick="openAssignCounsellorModal('{{ org.username }}','{{ org.full_name or org.username }}','{{ org.assigned_counsellor or '' }}')">
+                            Assign Counsellor
+                        </button>
+                        <button class="btn btn-small btn-danger" onclick="deleteOrg('{{ org.username }}')">Remove</button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-feed"><p>No partner organisations added yet.</p></div>
+            {% endif %}
+        </div>
+
+    </div>
+
+    <!-- SYSTEM MANAGEMENT -->
+    <div class="primary-panel panel" data-panel="system-mgmt">
+
+        <div class="tab-nav secondary-tabs">
+            <button class="tab-btn active" data-target="forum-mgmt">
+                Forum Posts
+                {% if pending_posts %}<span class="tab-badge">{{ pending_posts|length }}</span>{% endif %}
+            </button>
+            <button class="tab-btn" data-target="awareness-mgmt">Awareness Content</button>
+            <button class="tab-btn" data-target="support-mgmt">Emergency Hotlines</button>
+        </div>
+
+        <div class="secondary-panel panel active" data-panel="forum-mgmt">
+            <h2 class="section-title">Forum Post Management</h2>
+            <p class="text-gray">Approve, edit, or delete pending forum posts.</p>
+
+            {% if pending_posts %}
+            {% for post in pending_posts %}
+            <div class="post-card" id="forum-post-{{ post._id }}">
+                <div class="post-header">
+                    <div class="author-info">
+                        <span class="author-name">{{ post.nickname }}</span>
+                        {% if post.get('category') %}<span class="post-category badge-category">{{ post.category }}</span>{% endif %}
+                        <span class="post-date">{{ post.created_at|localtime('%b %d, %Y at %H:%M') }}</span>
+                    </div>
+                    <span class="post-badge">Awaiting Review</span>
+                </div>
+
+                <div id="post-content-view-{{ post._id }}">
+                    <p class="post-content" id="post-text-{{ post._id }}">{{ post.content }}</p>
+                </div>
+
+                <div id="post-edit-area-{{ post._id }}" class="hidden">
+                    <textarea id="post-edit-input-{{ post._id }}" class="form-textarea" rows="4">{{ post.content }}</textarea>
+                    <input type="text" id="post-edit-note-{{ post._id }}" class="form-input" placeholder="Admin note (optional)">
+                    <div class="flex flex-wrap gap-1">
+                        <button class="btn btn-small btn-primary" onclick="saveEdit('{{ post._id }}')">Save Edit</button>
+                        <button class="btn btn-small btn-secondary" onclick="cancelEdit('{{ post._id }}')">Cancel</button>
+                    </div>
+                    <p id="edit-feedback-{{ post._id }}" class="form-feedback hidden"></p>
+                </div>
+
+                <div class="post-actions">
+                    <button class="btn btn-small btn-primary" onclick="approvePost('{{ post._id }}')">Approve &amp; Publish</button>
+                    <button class="btn btn-small btn-secondary" onclick="startEdit('{{ post._id }}')">Edit Content</button>
+                    <button class="btn btn-small btn-danger" onclick="deletePost('{{ post._id }}')">Reject &amp; Delete</button>
+                </div>
+            </div>
+            {% endfor %}
+            {% else %}
+            <div class="empty-feed"><p>No pending posts.</p></div>
+            {% endif %}
+
+            <div class="mt-2">
+                <h3 class="section-title">Approved Posts — Comment Moderation</h3>
+                <p class="mb-1">View all approved posts and remove inappropriate comments.</p>
+                <div id="approvedPostsList"><div class="loading">Loading approved posts…</div></div>
+            </div>
+        </div>
+
+        <div class="secondary-panel panel" data-panel="awareness-mgmt">
+            <h2 class="section-title">Awareness Content</h2>
+            <p class="text-gray mb-5">
+                &#128226; Published content appears on the public <strong>Awareness &rarr; Updates</strong> tab,
+                visible to everyone including partners and survivors.
+                Draft content is only visible here.
+            </p>
+
+            <div class="admin-form-card">
+                <h3>Add New Awareness Resource</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Title <span class="required">*</span></label>
+                        <input type="text" id="awTitle" class="form-input" placeholder="Resource title">
+                    </div>
+                    <div class="form-group">
+                        <label>Category <span class="required">*</span></label>
+                        <select id="awCategory" class="form-select">
+                            <option value="Hotlines">Hotlines</option>
+                            <option value="Legal Rights">Legal Rights</option>
+                            <option value="Safety Planning">Safety Planning</option>
+                            <option value="Education">Education</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Content / Body <span class="required">*</span></label>
+                    <textarea id="awBody" rows="3" class="form-textarea" placeholder="Full content of the resource…"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>External Link (optional)</label>
+                    <input type="text" id="awLink" class="form-input" placeholder="https://example.org">
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-primary" onclick="createAwareness()">Publish Resource</button>
+                </div>
+                <p id="awFeedback" class="form-feedback hidden"></p>
+            </div>
+
+            {% if awareness_items %}
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Title</th><th>Category</th><th>Preview</th><th>Status</th><th>Created</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody>
+                    {% for item in awareness_items %}
+                    {% set item_id = item._id | string %}
+                    <tr id="aw-row-{{ item_id }}">
+                        <td>
+                            <strong>{{ item.title }}</strong>
+                            {% if item.get('submitted_by_partner') %}
+                            <span class="badge-new badge-xs ml-1">PARTNER</span>
+                            {% endif %}
+                        </td>
+                        <td><span class="post-category badge-category">{{ item.category }}</span></td>
+                        <td class="text-gray">{{ item.body[:80] }}</td>
+                        <td><span class="font-bold text-dark">{% if item.published %}&#10003; Published{% else %}Draft{% endif %}</span></td>
+                        <td><small>{{ item.created_at|localtime('%b %d, %Y') if item.get('created_at') else '' }}</small></td>
+                        <td>
+                            <div class="flex flex-wrap gap-1">
+                                <button class="btn btn-small btn-secondary"
+                                        onclick="toggleAwareness('{{ item_id }}',{{ 'false' if item.published else 'true' }},this)">
+                                    {% if item.published %}Unpublish{% else %}Publish{% endif %}
+                                </button>
+                                <button class="btn btn-small btn-view"
+                                        onclick="openEditAwareness('{{ item_id }}',{{ (item.title or '')|tojson }},{{ (item.category or '')|tojson }},{{ (item.body or '')|tojson }},{{ (item.link or '')|tojson }})">
+                                    Edit
+                                </button>
+                                <button class="btn btn-small btn-danger" onclick="deleteAwareness('{{ item_id }}',this)">Delete</button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-feed"><p>No awareness content yet.</p></div>
+            {% endif %}
+        </div>
+
+        <div class="secondary-panel panel" data-panel="support-mgmt">
+            <h2 class="section-title">Emergency Hotlines &amp; Support Numbers</h2>
+            <p class="text-gray">These numbers appear on the public <strong>Get Help</strong> page.</p>
+
+            <div class="admin-form-card">
+                <h3>Add Emergency Hotline</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Organisation / Name <span class="required">*</span></label>
+                        <input type="text" id="snName" class="form-input" placeholder="e.g., Police Emergency">
+                    </div>
+                    <div class="form-group">
+                        <label>Phone Number <span class="required">*</span></label>
+                        <input type="text" id="snNumber" class="form-input" placeholder="e.g., 999 or +254 700 000000">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Category</label>
+                        <select id="snCategory" class="form-select">
+                            <option value="Police">Police</option>
+                            <option value="Hotlines">GBV Hotlines</option>
+                            <option value="Medical">Medical</option>
+                            <option value="Legal Aid">Legal Aid</option>
+                            <option value="NGO / Support">NGO / Support</option>
+                            <option value="Child Protection">Child Protection</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Note (e.g. "Free, 24/7")</label>
+                        <input type="text" id="snNote" class="form-input" placeholder="e.g., Toll-free, 24/7">
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-primary" onclick="createSupportNumber()">Add Hotline</button>
+                </div>
+                <p id="snFeedback" class="form-feedback hidden"></p>
+            </div>
+
+            {% if hotlines %}
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Name</th><th>Number</th><th>Category</th><th>Note</th><th>Status</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody>
+                    {% for sn in hotlines %}
+                    <tr id="sn-row-{{ sn._id }}">
+                        <td><strong>{{ sn.name }}</strong></td>
+                        <td><a href="tel:{{ sn.phone.replace(' ','').replace('/','') }}" class="font-bold text-dark">{{ sn.phone }}</a></td>
+                        <td><span class="post-category badge-category">{{ sn.category or 'General' }}</span></td>
+                        <td class="text-gray">{{ sn.note or '' }}</td>
+                        <td><span class="font-bold text-dark">{% if sn.active %}Active{% else %}Hidden{% endif %}</span></td>
+                        <td>
+                            <div class="flex flex-wrap gap-1">
+                                <button class="btn btn-small btn-secondary"
+                                        onclick="toggleSupportNumber('{{ sn._id }}',{{ 'false' if sn.active else 'true' }},this)">
+                                    {% if sn.active %}Hide{% else %}Show{% endif %}
+                                </button>
+                                <button class="btn btn-small btn-view"
+                                        onclick="openEditSupportNumber('{{ sn._id }}',{{ sn.name|tojson }},{{ sn.phone|tojson }},{{ (sn.category or '')|tojson }},{{ (sn.note or '')|tojson }})">
+                                    Edit
+                                </button>
+                                <button class="btn btn-small btn-danger" onclick="deleteSupportNumber('{{ sn._id }}',this)">Delete</button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-feed"><p>No hotlines added yet.</p></div>
+            {% endif %}
+        </div>
+
+    </div>
+
+    <!-- FORWARDED RESOURCES -->
+    <div class="primary-panel panel" data-panel="forwarded">
+        <h2 class="section-title">Forwarded Resources</h2>
+        <p class="text-sm">Resources shared by Case Officers for review. Approve to publish as Awareness content.</p>
+
+        {% if forwarded_resources_pending %}
+        {% for res in forwarded_resources_pending %}
+        <div class="resource-item pending-forward" id="fwd-res-{{ res._id }}">
+            <div class="flex-1">
+                <div class="text-sm">{{ res.title }}</div>
+                <div class="text-sm text-gray">
+                    Type: <strong>{{ res.resource_type or 'General' }}</strong> &nbsp;·&nbsp;
+                    By: <strong>{{ res.forwarded_by }}</strong> &nbsp;·&nbsp;
+                    {{ res.created_at|localtime('%b %d, %Y') if res.created_at else '' }}
+                </div>
+                {% if res.note %}
+                <div class="text-sm text-gray-bg-cu">Note: {{ res.note }}</div>
+                {% endif %}
+                <div class="text-sm text-gray">{{ res.body }}</div>
+            </div>
+            <div class="flex flex-wrap gap-1">
+                <button class="btn btn-small btn-primary" onclick="approveForwardedResource('{{ res._id }}')">Approve</button>
+                <button class="btn btn-small btn-danger" onclick="rejectForwardedResource('{{ res._id }}')">Reject</button>
+            </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="empty-feed"><p>No pending forwarded resources.</p></div>
+        {% endif %}
+    </div>
+
+    <!-- MESSAGES -->
+    <div class="primary-panel panel" data-panel="admin-messages">
+        <h2 class="section-title">Messages &amp; Files</h2>
+
+        <div class="tab-nav secondary-tabs">
+            <button class="tab-btn active" data-target="admin-staff-inbox">
+                Staff Messages
+                <span class="tab-badge hidden" id="adminStaffMsgBadge"></span>
+            </button>
+            <button class="tab-btn" data-target="admin-org-inbox">
+                Org Messages
+                <span class="tab-badge hidden" id="adminOrgMsgBadge"></span>
+            </button>
+            <button class="tab-btn" data-target="admin-relay">
+                Relay Requests
+                <span class="tab-badge hidden" id="adminRelayBadge"></span>
+            </button>
+        </div>
+
+        <div class="secondary-panel panel active" data-panel="admin-staff-inbox">
+            {% include 'partials/staff_inbox.html' %}
+        </div>
+
+        <div class="secondary-panel panel" data-panel="admin-org-inbox">
+            <div class="org-convo-wrap">
+                <label class="form-label">Select Partner Organisation</label>
+                <select id="adminOrgSelect" class="org-select-dropdown" onchange="adminOrgSelectChanged()">
+                    <option value="">— Choose an organisation —</option>
+                    {% for org in partner_list %}
+                    <option value="{{ org.username }}">{{ org.full_name or org.username }} (@{{ org.username }})</option>
+                    {% endfor %}
+                </select>
+                <div id="adminOrgConvoHeader" class="org-convo-header hidden"></div>
+                <div id="adminOrgConvo" class="org-convo-messages">
+                    <p class="text-center text-faint">Select an organisation above to view messages.</p>
+                </div>
+                <div class="org-compose-row" id="adminOrgComposeWrap">
+                    <textarea id="adminOrgReplyText" rows="2" maxlength="2000"
+                        placeholder="Type a reply…" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'"></textarea>
+                    <button class="btn btn-primary" onclick="adminOrgReply()">Send</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="secondary-panel panel" data-panel="admin-relay">
+            <div class="relay-panel-header">
+                <div>
+                    <h3 class="relay-panel-title">Relay Requests from Staff</h3>
+                    <p class="relay-panel-sub">Staff requesting you to forward a message to a partner organisation.</p>
+                </div>
+                <button class="btn btn-secondary btn-small" onclick="loadAdminRelays()">&#8635; Refresh</button>
+            </div>
+            <div id="adminRelayList"><div class="relay-loading">Loading relay requests…</div></div>
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Case detail modal -->
+<div id="caseModal" class="modal hidden">
+    <div class="modal-content modal-large">
+        <div class="modal-header">
+            <h2>Case Details</h2>
+            <button class="modal-close" onclick="closeCaseModal()">&times;</button>
+        </div>
+        <div class="modal-body" id="caseDetailContent"><div class="loading">Loading…</div></div>
+    </div>
+</div>
+
+<!-- Add organisation modal -->
+<div id="addOrgModal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Add Partner Organisation</h2>
+            <button class="modal-close" onclick="closeAddOrgModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="info-box mb-1">Only Admins can add organisations.</div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Organisation Name <span class="required">*</span></label>
+                    <input type="text" id="org_full_name" class="form-input" placeholder="e.g. UNHCR Kenya">
+                </div>
+                <div class="form-group">
+                    <label>Username <span class="required">*</span></label>
+                    <input type="text" id="org_username" class="form-input" placeholder="e.g. unhcr_kenya">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Password <span class="required">*</span></label>
+                    <div class="pw-row">
+                        <input type="password" id="org_password" class="form-control" placeholder="Secure password">
+                        <button type="button" class="pw-toggle"
+                                data-pw-toggle="org_password">Show</button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Email <span class="required">*</span></label>
+                    <input type="email" id="org_email" class="form-input" placeholder="org@example.org">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Staff / Org ID <span class="required">*</span></label>
+                    <input type="text" id="org_staff_id" class="form-input" placeholder="e.g. ORG-001">
+                </div>
+                <div class="form-group">
+                    <label>Organisation Type</label>
+                    <input type="text" id="org_area" class="form-input" placeholder="e.g. NGO, Legal Aid, Medical">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Nationality / Country</label>
+                    <input type="text" id="org_nationality" class="form-input" placeholder="e.g. Kenya">
+                </div>
+                <div class="form-group">
+                    <label>Org / Display Name</label>
+                    <input type="text" id="org_org_name" class="form-input" placeholder="Short name for display">
+                </div>
+                <input type="hidden" id="org_type" value="partner_org">
+            </div>
+            <p id="addOrgFeedback" class="form-feedback hidden"></p>
+            <div class="form-actions">
+                <button class="btn btn-primary" onclick="submitAddOrg()">Add Organisation</button>
+                <button class="btn btn-secondary" onclick="closeAddOrgModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit awareness modal -->
+<div id="editAwarenessModal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Edit Awareness Resource</h2>
+            <button class="modal-close" onclick="closeEditAwareness()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="editAwId">
+            <div class="form-group">
+                <label>Title <span class="required">*</span></label>
+                <input type="text" id="editAwTitle" class="form-input">
+            </div>
+            <div class="form-group">
+                <label>Category <span class="required">*</span></label>
+                <select id="editAwCategory" class="form-select">
+                    <option value="Hotlines">Hotlines</option>
+                    <option value="Legal Rights">Legal Rights</option>
+                    <option value="Safety Planning">Safety Planning</option>
+                    <option value="Education">Education</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Content / Body <span class="required">*</span></label>
+                <textarea id="editAwBody" rows="4" class="form-textarea"></textarea>
+            </div>
+            <div class="form-group">
+                <label>External Link (optional)</label>
+                <input type="text" id="editAwLink" class="form-input" placeholder="https://example.org">
+            </div>
+            <p id="editAwFeedback" class="form-feedback hidden"></p>
+            <div class="form-actions">
+                <button class="btn btn-primary" onclick="saveEditAwareness()">Save Changes</button>
+                <button class="btn btn-secondary" onclick="closeEditAwareness()">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit hotline modal -->
+<div id="editSupportModal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Edit Emergency Hotline</h2>
+            <button class="modal-close" onclick="closeEditSupportNumber()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="editSnId">
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Organisation / Name <span class="required">*</span></label>
+                    <input type="text" id="editSnName" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label>Phone Number <span class="required">*</span></label>
+                    <input type="text" id="editSnNumber" class="form-input">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Category</label>
+                    <select id="editSnCategory" class="form-select">
+                        <option value="Police">Police</option>
+                        <option value="Hotlines">GBV Hotlines</option>
+                        <option value="Medical">Medical</option>
+                        <option value="Legal Aid">Legal Aid</option>
+                        <option value="NGO / Support">NGO / Support</option>
+                        <option value="Child Protection">Child Protection</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Note</label>
+                    <input type="text" id="editSnNote" class="form-input" placeholder="e.g., Free, toll-free, 24/7">
+                </div>
+            </div>
+            <p id="editSnFeedback" class="form-feedback hidden"></p>
+            <div class="form-actions">
+                <button class="btn btn-primary" onclick="saveEditSupportNumber()">Save Changes</button>
+                <button class="btn btn-secondary" onclick="closeEditSupportNumber()">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Officer data for assign modal -->
+<script id="officerData" type="application/json">
+[{% for off in officer_list %}{"username":{{ off.username|tojson }},"name":{{ (off.full_name or off.username)|tojson }},"staff_id":{{ (off.staff_id or '')|tojson }},"active_cases":{{ off.active_cases }},"overloaded":{{ 'true' if off.overloaded else 'false' }}}{% if not loop.last %},{% endif %}{% endfor %}]
+</script>
+
+<!-- Counsellor data for assign-counsellor-to-org modal -->
+<script id="counsellorData" type="application/json">
+[{% for c in counsellor_list %}{"username":{{ c.username|tojson }},"name":{{ (c.full_name or c.username)|tojson }},"staff_id":{{ (c.staff_id or '')|tojson }},"active_cases":{{ c.active_cases }},"overloaded":{{ 'true' if c.overloaded else 'false' }}}{% if not loop.last %},{% endif %}{% endfor %}]
+</script>
+
+<!-- Assign Counsellor to Org modal -->
+<div id="assignCounsellorOrgModal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header">
+            <div>
+                <h2 class="mb-1">Assign Counsellor to Organisation</h2>
+                <p id="assignCounsellorOrgLabel" class="text-sm text-gray-m-non"></p>
+            </div>
+            <button class="modal-close" onclick="closeAssignCounsellorModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <p class="mb-1">The selected counsellor will be linked to this organisation.</p>
+            <div id="assignCounsellorList" class="flex flex-wrap gap-1"></div>
+            <button class="btn btn-secondary" onclick="clearCounsellorAssignment()">Remove Assignment</button>
+            <p id="assignCounsellorOrgError" class="text-sm"></p>
+        </div>
+        <div class="flex flex-wrap gap-1-p-custom">
+            <button class="btn btn-secondary" onclick="closeAssignCounsellorModal()">Cancel</button>
+            <button class="btn btn-primary" id="confirmAssignCounsellorBtn" onclick="confirmAssignCounsellor()" disabled>Assign</button>
+        </div>
+    </div>
+</div>
+
+<!-- Assign Officer modal -->
+<div id="assignOfficerModal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header">
+            <div>
+                <h2 class="mb-1">Assign Case Officer</h2>
+                <p id="assignModalCaseLabel" class="text-sm text-gray-m-non"></p>
+            </div>
+            <button class="modal-close" onclick="closeAssignModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <p class="text-sm text-gray">Select an officer below. Active case count helps you balance workload.</p>
+            <div id="assignOfficerList" class="flex flex-wrap gap-1"></div>
+            <p id="assignModalError" class="text-sm"></p>
+        </div>
+        <div class="flex flex-wrap gap-1-p-custom">
+            <button class="btn btn-secondary" onclick="closeAssignModal()">Cancel</button>
+            <button class="btn btn-primary" id="confirmAssignBtn" onclick="confirmAssign()" disabled>Assign Officer</button>
+        </div>
+    </div>
+</div>
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/staff-inbox.js') }}"></script>
+<script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+{% endblock %}
+{% endblock %}

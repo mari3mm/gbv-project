@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Track Your Case — USIKIMYE{% endblock %}
+
+{% block content %}
+<div class="pub-page">
+<div class="track-layout">
+
+  <aside class="pub-sticky">
+    <div class="side-card">
+      <h3>Where to find your credentials</h3>
+      <p>Your Case ID and PIN were shown immediately after you submitted your report.</p>
+      <p>If you downloaded the credentials file, open it to find both.</p>
+      <p>The Case ID looks like <strong>GBV-123456</strong>. The PIN is 4 digits.</p>
+    </div>
+    <div class="side-card">
+      <h3>First time?</h3>
+      <p>If you have not submitted a report yet, you can do so anonymously.</p>
+      <a href="{{ url_for('case.report') }}" class="btn btn-primary btn-block mt-2">Report an Incident</a>
+    </div>
+  </aside>
+
+  <main>
+    <div class="track-card">
+      <h1>Track Your Case</h1>
+      <p class="pub-lead">Enter the Case ID and PIN you received when you submitted your report.</p>
+
+      {% if errors %}
+        <div class="rpt-err" style="display:block">
+          {% for e in errors %}<p>• {{ e }}</p>{% endfor %}
+        </div>
+      {% endif %}
+
+      <form method="POST" action="{{ url_for('case.followup') }}" class="access-form">
+        <div class="form-group">
+          <label class="form-label">Case ID <span class="text-danger">*</span></label>
+          <input type="text" name="case_id" class="form-control case-input" required placeholder="e.g. GBV-123456">
+        </div>
+        <div class="form-group">
+          <label class="form-label">PIN <span class="text-danger">*</span></label>
+          <div class="pw-row">
+            <input type="password" name="pin" id="pinField" class="form-control" required placeholder="4-digit PIN">
+            <button type="button" class="pw-toggle" data-pw-toggle="pinField">Show</button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">View My Case</button>
+      </form>
+    </div>
+  </main>
+
+</div>
+</div>
+{% endblock %}

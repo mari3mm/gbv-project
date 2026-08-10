@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}Partner Organisation Dashboard  USIKIMYE{% endblock %}
+{% block extra_css %}
+
+{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+
+    <!--  HEADER  -->
+    <div class="dashboard-header">
+        <div class="header-content">
+            <h1>Partner Organisation</h1>
+            <p class="welcome-text">{{ session.user.full_name or session.user.username }}&nbsp;<small class="opacity-0-6">[{{ session.user.staff_id }}]</small></p>
+            <p class="role-note">Partner Organisation</p>
+        </div>
+        <div class="header-actions">
+            <div class="stats-summary">
+                <div class="stat-badge received">{{ new_count }} Received</div>
+                <div class="stat-badge review">{{ support_count }} In Support</div>
+                <div class="stat-badge closed">{{ closed_count }} Closed</div>
+            </div>
+            <button class="btn btn-secondary" data-action="refresh"> Refresh</button>
+        </div>
+    </div>
+
+    <!--  TABS  -->
+    <div class="tab-nav primary-tabs">
+        <button class="tab-btn active" data-target="referred">Referred Cases</button>
+        <button class="tab-btn" data-target="partner-updates">&#128226; Updates</button>
+        <button class="tab-btn" data-target="partner-submit">Submit Content</button>
+        <button class="tab-btn" data-target="inbox">
+            Messages
+            <span class="tab-badge hidden" id="inboxTabBadge"></span>
+        </button>
+    </div>
+    <!--  TAB: REFERRED CASES  -->
+    <div class="primary-panel panel active" data-panel="referred">
+        <p class="mb-1">
+            Cases referred to your organisation. You can view case details and participate in the conversation.
+        </p>
+        <div class="table-container">
+            <table class="data-table dashboard-table" id="casesTable">
+                <thead>
+                    <tr>
+                        <th>Case ID</th><th>GBV Type</th><th>Risk</th><th>Date</th><th>Status</th><th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for case in cases %}
+                    <tr data-case-id="{{ case.case_id }}">
+                        <td>
+                            <span class="case-id">{{ case.case_id }}</span>
+                            {% if case.get('referred_by_partner') == session.user.username %}
+                            <span class="badge-new">SUBMITTED</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ case.gbv_type }}</td>
+                        <td>
+                            {% set rl = case.get('risk_level','') %}
+                            {% if rl %}<span class="risk-chip risk-{{ rl.lower() }}">{{ rl }}</span>{% else %}{% endif %}
+                        </td>
+                        <td class="text-gray">{{ case.created_at|localtime('%b %d, %Y') }}</td>
+                        <td><span class="status-badge status-{{ case.status.lower().replace(' ','-') }}">{{ case.status }}</span></td>
+                        <td>
+                            <button class="btn btn-small btn-view" onclick="openCaseDetail('{{ case.case_id }}')">View &amp; Message</button>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="6" class="no-data"><p>No cases referred to your organisation yet.</p></td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <!--  TAB: UPDATES  -->
+    <div class="primary-panel panel" data-panel="partner-updates">
+        <h3 class="mb-4">Platform Updates &amp; Resources</h3>
+        <p class="text-gray mb-6">
+            Educational and informational content published by the USIKIMYE team.
+        </p>
+
+        {% if platform_content %}
+        <div class="updates-grid">
+            {% for post in platform_content %}
+            <div class="update-card">
+                {% if post.get('category') %}
+                <span class="update-category">{{ post.category }}</span>
+                {% endif %}
+                <h4 class="update-title">{{ post.title }}</h4>
+                <p class="update-body">{{ post.body[:300] }}{% if post.body|length > 300 %}…{% endif %}</p>
+                {% if post.get('link') %}
+                <a href="{{ post.link }}" target="_blank" rel="noopener" class="text-link text-sm">Read more &rarr;</a>
+                {% endif %}
+                <p class="update-meta">
+                    {{ post.created_at | localtime('%b %d, %Y') }}
+                </p>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <p class="empty-icon">&#128240;</p>
+            <p>No updates published yet. Check back soon.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!--  TAB: SUBMIT CONTENT  -->
+    <div class="primary-panel panel" data-panel="partner-submit">
+        <h3 class="mb-2">Submit Awareness Content</h3>
+        <p class="text-gray mb-6">
+            Submit educational resources for admin review. Once approved, your content will be published on the Awareness page.
+        </p>
+
+        <div class="form-narrow">
+            <div class="form-group">
+                <label class="form-label" for="partnerAwTitle">Title <span class="required">*</span></label>
+                <input type="text" id="partnerAwTitle" class="form-input" maxlength="200" placeholder="e.g. Understanding Financial Abuse">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="partnerAwBody">Content <span class="required">*</span></label>
+                <textarea id="partnerAwBody" class="form-input" rows="8" maxlength="20000"
+                    placeholder="Write your awareness content here. Be clear, supportive, and factual."></textarea>
+            </div>
+            <div id="partnerAwFeedback" class="form-feedback hidden"></div>
+            <button id="partnerAwSubmitBtn" class="btn btn-primary submit-once" onclick="partnerSubmitAwareness()">
+                Submit for Review
+            </button>
+            <p class="text-sm text-gray mt-3">
+                Your submission will be reviewed by an admin before it appears publicly.
+            </p>
+        </div>
+
+        {% if my_awareness %}
+        <div class="mt-10">
+            <h4 class="mb-4">My Submissions</h4>
+            <div class="table-container">
+                <table class="data-table">
+                    <thead><tr><th>Title</th><th>Date</th><th>Status</th></tr></thead>
+                    <tbody>
+                        {% for item in my_awareness %}
+                        <tr>
+                            <td>{{ item.title }}</td>
+                            <td class="text-gray">{{ item.created_at | localtime('%b %d, %Y') }}</td>
+                            <td>
+                                {% if item.published %}
+                                <span class="status-badge status-resolved">&#10003; Published</span>
+                                {% else %}
+                                <span class="status-badge status-pending">&#9679; Pending Review</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!--  TAB: MESSAGES  -->
+    <div class="primary-panel panel" data-panel="inbox">
+        <div class="org-inbox-wrap">
+            <div class="org-inbox-header">
+                <h3 class="m-0"> Messages  USIKIMYE Admin</h3>
+                <p class="text-gray">
+                    All messages are sent directly to the USIKIMYE support team.
+                </p>
+            </div>
+
+            <!-- Thread display -->
+            <div class="org-thread" id="orgThread">
+                <div class="org-loading">Loading messages</div>
+            </div>
+
+            <!-- Compose area -->
+            <div class="org-compose">
+                <textarea id="orgMsgText" rows="3" maxlength="2000"
+                    placeholder="Write a message to Admin (Shift+Enter for new line, Enter to send)"></textarea>
+                <button class="btn btn-primary org-send-btn" onclick="orgSend()">Send to Admin</button>
+            </div>
+        </div>
+
+        <!-- Inline script extracted to external JS file -->
+    </div>
+
+</div><!-- .dashboard -->
+<!-- Case Detail Modal -->
+<div id="caseModal" class="modal hidden">
+    <div class="modal-content modal-large">
+        <div class="modal-header">
+            <h2>Case  Partner View</h2>
+            <button class="modal-close" onclick="closeCaseModal()">&times;</button>
+        </div>
+        <div class="modal-body" id="caseDetailContent">
+            <div class="loading">Loading</div>
+        </div>
+    </div>
+</div>
+{% block extra_js %}<script src="{{ url_for('static', filename='js/partner.js') }}"></script>{% endblock %}
+{% endblock %}

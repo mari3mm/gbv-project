@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}My Profile — USIKIMYE{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <h1>My Profile</h1>
+  <div id="profileMsg" class="profile-msg hidden"></div>
+
+  <div class="auth-card">
+    <div class="profile-avatar-wrap">
+      {% if user.avatar %}
+        <img src="{{ url_for('uploaded_file', filename=user.avatar) }}" alt="Avatar" class="profile-avatar-img">
+      {% else %}
+        <div class="profile-avatar-initial">{{ user.username[0] | upper }}</div>
+      {% endif %}
+      <p class="profile-role">{{ user.role | replace('_', ' ') | title }}</p>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Full Name</label>
+      <input type="text" id="fullName" value="{{ user.full_name or '' }}" class="form-control">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input type="email" id="emailField" value="{{ user.email or '' }}" class="form-control">
+    </div>
+
+    <hr class="form-divider">
+    <p class="form-hint">Change Password — leave blank to keep current password</p>
+
+    <div class="form-group">
+      <label class="form-label">Current Password</label>
+      <div class="pw-row">
+        <input type="password" id="currentPw" class="form-control">
+        <button type="button" class="pw-toggle" data-pw-toggle="currentPw">Show</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">New Password</label>
+      <div class="pw-row">
+        <input type="password" id="newPw" class="form-control">
+        <button type="button" class="pw-toggle" data-pw-toggle="newPw">Show</button>
+      </div>
+    </div>
+
+    <hr class="form-divider">
+    <div class="form-group">
+      <label class="form-label">Profile Picture</label>
+      <input type="file" id="avatarFile" accept=".png,.jpg,.jpeg,.gif,.webp" class="form-control">
+    </div>
+
+    <button onclick="saveProfile()" class="btn btn-primary btn-block">Save Changes</button>
+  </div>
+
+  <p class="auth-footer"><a href="{{ url_for('auth.dashboard') }}">Back to Dashboard</a></p>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function saveProfile() {
+  var msg    = document.getElementById('profileMsg');
+  var fd     = new FormData();
+  var changed = false;
+
+  var fullName = document.getElementById('fullName').value.trim();
+  if (fullName) { fd.append('full_name', fullName); changed = true; }
+
+  var email = document.getElementById('emailField').value.trim();
+  if (email) { fd.append('email', email); changed = true; }
+
+  var currentPw = document.getElementById('currentPw').value;
+  var newPw     = document.getElementById('newPw').value;
+  if (newPw) {
+    fd.append('current_password', currentPw);
+    fd.append('new_password', newPw);
+    changed = true;
+  }
+
+  var avatarFile = document.getElementById('avatarFile').files[0];
+  if (avatarFile) { fd.append('avatar', avatarFile); changed = true; }
+
+  if (!changed) {
+    msg.textContent = 'No changes to save.';
+    msg.className = 'profile-msg error';
+    return;
+  }
+
+  fetch('/profile/update', {
+    method: 'POST',
+    body: fd
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    msg.textContent = d.success ? (d.message || 'Profile updated.') : (d.error || 'Failed.');
+    msg.className = 'profile-msg ' + (d.success ? 'success' : 'error');
+    if (d.success) {
+      document.getElementById('currentPw').value = '';
+      document.getElementById('newPw').value = '';
+      document.getElementById('avatarFile').value = '';
+      setTimeout(function() { location.reload(); }, 1200);
+    }
+  })
+  .catch(function() {
+    msg.textContent = 'Network error. Please try again.';
+    msg.className = 'profile-msg error';
+  });
+}
+</script>
+{% endblock %}

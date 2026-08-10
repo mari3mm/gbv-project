@@ -1,0 +1,372 @@
+{% extends "base.html" %}
+{% block title %}Case Officer Dashboard — USIKIMYE{% endblock %}
+{% block extra_css %}
+
+{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+
+    <div class="dashboard-header">
+        <div class="header-content">
+            <h1>Case Officer Dashboard</h1>
+            <p class="welcome-text">{{ session.user.full_name or session.user.username }}&nbsp;<small class="opacity-0-6">[{{ session.user.staff_id }}]</small></p>
+            <p class="role-note">Case Officer</p>
+        </div>
+        <div class="header-actions">
+            <div class="stats-summary">
+                <div class="stat-badge received">{{ new_count }} New</div>
+                <div class="stat-badge review">{{ review_count }} Under Review</div>
+                <div class="stat-badge closed">{{ closed_count }} Closed</div>
+            </div>
+            <button class="btn btn-secondary" data-action="refresh">Refresh</button>
+        </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tab-nav primary-tabs">
+        <button class="tab-btn active" data-target="cases">My Cases</button>
+        <button class="tab-btn" data-target="inbox">
+            Messages <span class="tab-badge hidden" id="inboxTabBadge"></span>
+        </button>
+        <button class="tab-btn" data-target="files">
+            Files
+            <span class="tab-badge hidden" id="fsBadge"></span>
+        </button>
+        <button class="tab-btn" data-target="partner-submit">Submit to Partner</button>
+    </div>
+
+    <!-- MY CASES TAB -->
+    <div class="primary-panel panel active" data-panel="cases">
+
+        <div class="mb-1">
+            <span class="text-gray">Filter:</span>
+            <button class="case-filter-btn" onclick="filterOfficerCases('org', this)">Assigned to Org</button>
+            <button class="case-filter-btn" onclick="filterOfficerCases('counsellor', this)">With Counsellor</button>
+            <button class="case-filter-btn" onclick="filterOfficerCases('solving', this)">Solving</button>
+            <button class="case-filter-btn" onclick="filterOfficerCases('solved', this)">Solved</button>
+        </div>
+
+        <div class="dashboard-filters">
+            <div class="filter-group">
+                <label>Status:</label>
+                <select id="statusFilter" onchange="filterCases()">
+                    <option value="all">All</option>
+                    <option value="pending_review">Pending Review</option>
+                    <option value="assigned">Assigned</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="referred">Referred</option>
+                    <option value="resolved">Resolved</option>
+                    <option value="closed">Closed</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Search:</label>
+                <input type="text" id="searchInput" placeholder="Case ID or type..." onkeyup="filterCases()">
+            </div>
+        </div>
+
+        <div class="table-container">
+            <table class="data-table dashboard-table" id="casesTable">
+                <thead>
+                    <tr>
+                        <th>Case ID</th>
+                        <th>GBV Type</th>
+                        <th>Risk</th>
+                        <th>Date</th>
+                        <th>Status</th>
+                        <th>Assign Counsellor</th>
+                        <th>Refer to Partner</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for case in cases %}
+                    {% set rl = case.get('risk_level','') %}
+                    <tr data-status="{{ case.status }}"
+                        data-case-id="{{ case.case_id }}"
+                        data-has-org="{{ 'true' if case.get('referred_partner') else 'false' }}"
+                        data-has-counsellor="{{ 'true' if case.get('assigned_counsellor') else 'false' }}"
+                        id="case-row-{{ case.case_id }}">
+                        <td>
+                            <span class="case-id">{{ case.case_id }}</span>
+                            {% if case.status == 'pending_review' %}<span class="badge-new">NEW</span>{% endif %}
+                            {% if case.get('referred_by_partner') %}<span class="badge-new">REFERRED</span>{% endif %}
+                        </td>
+                        <td class="text-sm">{{ case.gbv_type }}</td>
+                        <td>
+                            {% if rl %}<span class="risk-chip risk-{{ rl.lower() }}">{{ rl }}</span>{% endif %}
+                        </td>
+                        <td class="text-gray">{{ case.created_at|localtime('%b %d, %Y') }}</td>
+                        <td>
+                            <select class="status-select status-{{ case.status.lower().replace(' ','-').replace('_','-') }}"
+                                    onchange="quickUpdateStatus('{{ case.case_id }}', this.value)">
+                                <option value="pending_review" {% if case.status=='pending_review' %}selected{% endif %}>Pending Review</option>
+                                <option value="assigned"       {% if case.status=='assigned'       %}selected{% endif %}>Assigned</option>
+                                <option value="in_progress"    {% if case.status=='in_progress'    %}selected{% endif %}>In Progress</option>
+                                <option value="referred"       {% if case.status=='referred'       %}selected{% endif %}>Referred</option>
+                                <option value="resolved"       {% if case.status=='resolved'       %}selected{% endif %}>Resolved</option>
+                            </select>
+                        </td>
+                        <td>
+                            {% if case.get('assigned_counsellor') %}
+                            {% set cnsl = counsellor_list | selectattr('username','equalto',case.assigned_counsellor) | first %}
+                            <div class="assignee-chip chip-counsel mb-1">
+                                <span>{{ cnsl.full_name if cnsl else case.assigned_counsellor }}</span>
+                            </div>
+                            {% endif %}
+                            <button class="assign-btn-sm counsellor"
+                                onclick="openAssignCounsellorModal('{{ case.case_id }}', '{{ case.get('assigned_counsellor','') }}')">
+                                {{ 'Reassign' if case.get('assigned_counsellor') else '+ Assign' }}
+                            </button>
+                        </td>
+                        <td>
+                            {% if case.get('referred_partner') %}
+                            <div class="text-sm text-gray mb-1">
+                                <span class="card-purple">{{ case.referred_partner }}</span>
+                            </div>
+                            {% endif %}
+                            <button class="assign-btn-sm partner" onclick="openReferPartnerModal('{{ case.case_id }}')">
+                                + Refer to Partner
+                            </button>
+                        </td>
+                        <td class="flex flex-wrap gap-1">
+                            <button class="btn btn-small btn-view" onclick="openCaseDetail('{{ case.case_id }}')">Open</button>
+                            {% if case.status == 'resolved' and not case.get('closure_requested') %}
+                            <button class="btn btn-small" onclick="offRequestClosure('{{ case.case_id }}')">Request Closure</button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="8" class="no-data"><p>No cases assigned to you yet.</p></td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- MESSAGES TAB -->
+    <div class="primary-panel panel" data-panel="inbox">
+        {% include 'partials/staff_inbox.html' %}
+    </div>
+
+
+    <!-- FILES TAB -->
+    <div class="primary-panel panel" data-panel="files">
+        <div class="tab-nav secondary-tabs">
+            <button class="tab-btn active" data-target="fs-request">Request File Send to Org</button>
+            <button class="tab-btn" data-target="fs-inbox">
+                Files from Admin
+                <span class="tab-badge hidden" id="staffFsInboxBadge"></span>
+            </button>
+            <button class="tab-btn" data-target="fs-sent">My Requests</button>
+        </div>
+
+        <div id="staffFsRequest" class="secondary-panel panel active" data-panel="fs-request">
+            <div class="admin-form-card">
+                <h3 class="mb-1">Request File Send to Partner Organisation</h3>
+                <p class="text-gray">Upload a file to be sent to a partner organisation regarding a case.</p>
+                <div class="form-group">
+                    <label>Partner Organisation <span class="required">*</span></label>
+                    <select id="staffFsOrgSelect" class="form-select">
+                        <option value="">select organisation</option>
+                        {% for staff in all_staff %}
+                        {% if staff.role == 'partner_org' %}
+                        <option value="{{ staff.username }}">{{ staff.full_name or staff.username }} [{{ staff.staff_id }}]</option>
+                        {% endif %}
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Related Case ID (optional)</label>
+                    <input type="text" id="staffFsCaseId" class="form-input" placeholder="e.g. GBV-2024-0042">
+                </div>
+                <div class="form-group">
+                    <label>File <span class="required">*</span></label>
+                    <div class="fs-drop-area" id="staffFsDropArea"
+                         onclick="document.getElementById('staffFsFileInput').click()"
+                         ondragover="event.preventDefault();this.classList.add('drag-over')"
+                         ondragleave="this.classList.remove('drag-over')"
+                         ondrop="staffFsDrop(event)">
+                        <div class="fs-drop-icon"></div>
+                        <p class="fs-drop-text">Click to browse or drag &amp; drop</p>
+                        <p class="fs-drop-sub">PDF · DOC · DOCX · XLS · XLSX · PPT · CSV · TXT · JPG · PNG · ZIP</p>
+                        <input type="file" id="staffFsFileInput" class="hidden"
+                               accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.jpg,.jpeg,.png,.gif,.webp,.zip,.rar,.7z"
+                               onchange="staffFsFileChosen(this)">
+                    </div>
+                    <div id="staffFsFilePreview" class="fs-file-preview hidden"></div>
+                </div>
+                <div class="form-group">
+                    <label>Note (optional)</label>
+                    <textarea id="staffFsNote" class="form-textarea" rows="2"
+                              placeholder="Context for Admin and the organisation" maxlength="500"></textarea>
+                </div>
+                <p id="staffFsFeedback" class="form-feedback hidden"></p>
+                <div class="form-actions">
+                    <button class="btn btn-primary" id="staffFsSendBtn" onclick="staffFsSubmit()">Submit to Admin for Approval</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="staffFsInbox" class="secondary-panel panel" data-panel="fs-inbox">
+            <p class="mb-1">Files forwarded to you by Admin.</p>
+            <div id="staffFsInboxList"><div class="loading">Loading</div></div>
+        </div>
+
+        <div id="staffFsSent" class="secondary-panel panel" data-panel="fs-sent">
+            <p class="mb-1">File relay requests you have submitted to Admin.</p>
+            <div id="staffFsSentList"><div class="loading">Loading</div></div>
+        </div>
+    </div>
+
+    <!-- SUBMIT TO PARTNER TAB -->
+    <div class="primary-panel panel" data-panel="partner-submit">
+        <div class="admin-form-card">
+            <h3 class="mb-1">Submit Case to Partner Organisation</h3>
+            <p class="text-gray">Forward a case to a partner organisation for review and approval.</p>
+            <div class="form-group">
+                <label>Case <span class="required">*</span></label>
+                <select id="officerPartnerCaseId" class="form-select">
+                    <option value="">— select case —</option>
+                    {% for case in cases %}
+                    <option value="{{ case.case_id }}">{{ case.case_id }} — {{ case.status }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Partner Organisation <span class="required">*</span></label>
+                <select id="officerPartnerUsername" class="form-select">
+                    <option value="">— select partner —</option>
+                    {% for staff in all_staff %}
+                    {% if staff.role == 'partner_org' %}
+                    <option value="{{ staff.username }}">{{ staff.full_name or staff.username }} [{{ staff.staff_id }}]</option>
+                    {% endif %}
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Note (optional)</label>
+                <textarea id="officerPartnerNote" class="form-textarea" rows="3"
+                          placeholder="Context or instructions for the partner" maxlength="500"></textarea>
+            </div>
+            <div class="form-group">
+                <label>Attach File (optional)</label>
+                <input type="file" id="officerPartnerFile" class="form-input"
+                       accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.zip">
+            </div>
+            <p id="officerPartnerFeedback" class="form-feedback hidden"></p>
+            <div class="form-actions">
+                <button class="btn btn-primary submit-once" id="officerPartnerSubmitBtn"
+                        onclick="officerSubmitToPartner()">Submit to Partner</button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Case Detail Modal -->
+<div id="caseModal" class="modal hidden">
+    <div class="modal-content modal-large">
+        <div class="modal-header">
+            <h2>Case Details</h2>
+            <button class="modal-close" onclick="closeCaseModal()">&times;</button>
+        </div>
+        <div class="modal-body" id="caseDetailContent">
+            <div class="loading">Loading...</div>
+        </div>
+    </div>
+</div>
+
+<!-- Closure Request Modal -->
+<div id="closureModal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Request Case Closure</h2>
+            <button class="modal-close" onclick="document.getElementById('closureModal').classList.add('hidden')">&times;</button>
+        </div>
+        <div class="modal-body">
+            <p class="mb-1">Provide a resolution note. This will be submitted for closure review.</p>
+            <input type="hidden" id="closureCaseId">
+            <div class="form-group">
+                <label>Resolution Note <span class="required">*</span></label>
+                <textarea id="closureNote" rows="4" class="form-textarea" placeholder="Describe what support was provided and the outcome..."></textarea>
+            </div>
+            <p id="closureFeedback" class="form-feedback hidden"></p>
+            <div class="form-actions">
+                <button class="btn btn-primary" onclick="submitClosure()">Submit Request</button>
+                <button class="btn btn-secondary" onclick="document.getElementById('closureModal').classList.add('hidden')">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Counsellor Data JSON -->
+<script id="officerCounsellorData" type="application/json">
+[{% for c in counsellor_list %}{"username":{{ c.username|tojson }},"name":{{ (c.full_name or c.username)|tojson }},"staff_id":{{ (c.staff_id or '')|tojson }},"active_cases":{{ c.active_cases }},"overloaded":{{ 'true' if c.overloaded else 'false' }}}{% if not loop.last %},{% endif %}{% endfor %}]
+</script>
+
+<!-- Partner Data JSON -->
+<script id="officerPartnerData" type="application/json">
+[{% for p in partner_list %}{"username":{{ p.username|tojson }},"name":{{ (p.full_name or p.username)|tojson }}}{% if not loop.last %},{% endif %}{% endfor %}]
+</script>
+
+<!-- Assign Counsellor Modal -->
+<div id="officerAssignCounsellorModal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header">
+            <div>
+                <h2 class="mb-1">Assign Counsellor</h2>
+                <p id="officerCounsellorCaseLabel" class="text-sm text-gray-m-non"></p>
+            </div>
+            <button class="modal-close" onclick="closeAssignCounsellorModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <p class="text-sm text-gray mb-3">Select a counsellor below. Active case count helps you balance workload.</p>
+            <div id="officerCounsellorList"></div>
+        </div>
+        <div class="flex flex-wrap gap-1-p-custom">
+            <button class="btn btn-secondary" onclick="closeAssignCounsellorModal()">Cancel</button>
+            <button class="btn btn-primary" id="officerConfirmCounsellorBtn" onclick="confirmAssignCounsellor()" disabled>Assign Counsellor</button>
+        </div>
+    </div>
+</div>
+
+<!-- Refer to Partner Modal -->
+<div id="officerReferPartnerModal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header">
+            <div>
+                <h2 class="mb-1">Refer to Partner Organisation</h2>
+                <p id="officerPartnerCaseLabel" class="text-sm text-gray-m-non"></p>
+            </div>
+            <button class="modal-close" onclick="closeReferPartnerModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <p class="text-sm text-gray mb-3">Select a partner organisation and the type of service needed.</p>
+            <!-- Service type helps partners understand what support is required -->
+            <div class="form-group mb-3">
+                <label for="officerServiceType" class="text-sm"><strong>Service Type</strong></label>
+                <select id="officerServiceType" class="form-select">
+                    <option value="medical">Medical Support</option>
+                    <option value="legal">Legal Aid</option>
+                    <option value="shelter">Shelter / Safe House</option>
+                    <option value="counselling">Psychosocial Counselling</option>
+                    <option value="general">General Support</option>
+                </select>
+            </div>
+            <div id="officerPartnerList"></div>
+        </div>
+        <div class="flex flex-wrap gap-1-p-custom">
+            <button class="btn btn-secondary" onclick="closeReferPartnerModal()">Cancel</button>
+            <button class="btn btn-primary" id="officerConfirmPartnerBtn" onclick="confirmReferPartner()" disabled>Refer Case</button>
+        </div>
+    </div>
+</div>
+
+{% block extra_js %}
+
+<script src="{{ url_for('static', filename='js/staff-inbox.js') }}"></script>
+<script src="{{ url_for('static', filename='js/officer.js') }}"></script>
+{% endblock %}
+{% endblock %}

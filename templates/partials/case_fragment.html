@@ -1,0 +1,334 @@
+{#
+  partials/case_fragment.html
+  Loaded via AJAX. Variables: case_data (report, messages, notes), role (string)
+#}
+
+{% set report   = case_data.report %}
+{% set messages = case_data.messages %}
+{% set notes    = case_data.notes %}
+{% set cid      = report.case_id %}
+
+<div class="frag-header">
+  <div>
+    <h2 class="frag-case-id">{{ cid }}</h2>
+    <p class="frag-date">Submitted {{ report.created_at | localtime }}</p>
+  </div>
+  <span class="status-badge
+    {% if report.status in ('closed','resolved') %}status-resolved
+    {% elif report.status in ('in_progress','referred') %}status-in-progress
+    {% else %}status-assigned{% endif %}">
+    {{ report.status | replace('_',' ') | title }}
+  </span>
+</div>
+
+{% if report.risk_level == 'Emergency' %}
+  <div class="frag-alert frag-alert-danger">EMERGENCY RISK — Requires immediate attention</div>
+{% elif report.risk_level == 'High' %}
+  <div class="frag-alert frag-alert-warn">High Risk</div>
+{% endif %}
+
+<div class="frag-meta-grid">
+  <div><span class="frag-label">Type</span> {{ report.gbv_type or 'Not specified' }}</div>
+  <div><span class="frag-label">Risk</span> {{ report.risk_level or 'Low' }}</div>
+  <div><span class="frag-label">Mode</span> {{ report.reporting_mode | title }}</div>
+  <div><span class="frag-label">County</span> {{ report.county or '—' }}</div>
+  {% if report.assigned_officer    %}<div><span class="frag-label">Officer</span> {{ report.assigned_officer }}</div>{% endif %}
+  {% if report.assigned_counsellor %}<div><span class="frag-label">Counsellor</span> {{ report.assigned_counsellor }}</div>{% endif %}
+  {% if report.referred_partner    %}<div><span class="frag-label">Partner</span> {{ report.referred_partner }}</div>{% endif %}
+</div>
+
+<div class="frag-description">{{ report.description }}</div>
+
+{% if report.evidence_filename %}
+  <p class="frag-evidence">
+    Evidence: <a href="{{ url_for('uploaded_file', filename=report.evidence_filename) }}" target="_blank" class="frag-link">
+      {{ report.evidence_original or report.evidence_filename }}
+    </a>
+  </p>
+{% endif %}
+
+{% if role in ('admin', 'case_officer', 'support_counsellor') and report.contact %}
+  <p class="frag-contact"><span class="frag-label">Contact:</span> {{ report.contact }}</p>
+{% endif %}
+
+{% if role in ('admin', 'case_officer', 'support_counsellor') %}
+  <p class="frag-download">
+    <a href="{{ url_for('api.download_case_pdf', case_id=cid) }}" class="btn btn-small btn-secondary">Download PDF Report</a>
+  </p>
+{% endif %}
+
+
+{% if role == 'case_officer' %}
+<hr class="frag-divider">
+
+<div class="frag-tabs">
+  <button onclick="offTab('{{ cid }}','msg')"    id="offTab_msg_{{ cid }}"    class="btn btn-small btn-primary">Send to Survivor</button>
+  <button onclick="offTab('{{ cid }}','snote')"  id="offTab_snote_{{ cid }}"  class="btn btn-small btn-secondary">Shared Note</button>
+  <button onclick="offTab('{{ cid }}','pnote')"  id="offTab_pnote_{{ cid }}"  class="btn btn-small btn-secondary">Private Note</button>
+  <button onclick="offTab('{{ cid }}','status')" id="offTab_status_{{ cid }}" class="btn btn-small btn-secondary">Status</button>
+  <button onclick="offTab('{{ cid }}','close')"  id="offTab_close_{{ cid }}"  class="btn btn-small btn-secondary">Closure</button>
+  <button onclick="offTab('{{ cid }}','file')"   id="offTab_file_{{ cid }}"   class="btn btn-small btn-secondary">Upload</button>
+</div>
+
+<div id="offPanel_msg_{{ cid }}" class="frag-panel frag-panel-blue">
+  <p class="frag-panel-hint">Visible to the survivor in their case portal.</p>
+  <textarea id="offMsg_{{ cid }}" rows="4" maxlength="2000" class="frag-textarea"
+    placeholder="Write a progress update or message for the survivor…"></textarea>
+  <div class="frag-panel-footer">
+    <button class="btn btn-small btn-primary" onclick="offSendSurvivorMsg('{{ cid }}')">Send Message</button>
+    <span id="offMsgFb_{{ cid }}" class="frag-fb"></span>
+  </div>
+</div>
+
+<div id="offPanel_snote_{{ cid }}" class="frag-panel frag-panel-yellow" style="display:none">
+  <p class="frag-panel-hint">Shared — visible to all staff on this case.</p>
+  <div id="offSharedNotesList_{{ cid }}" class="frag-notes-list">
+    {% for note in notes %}{% if note.type != 'private' %}
+      <div class="frag-note frag-note-yellow">
+        <span class="frag-note-meta">{{ note.author }} · {{ note.created_at | localtime }}</span>
+        {{ note.content }}
+      </div>
+    {% endif %}{% endfor %}
+  </div>
+  <textarea id="offSharedNote_{{ cid }}" rows="3" maxlength="2000" class="frag-textarea"
+    placeholder="Add a shared case note…"></textarea>
+  <div class="frag-panel-footer">
+    <button class="btn btn-small btn-primary" onclick="offSaveSharedNote('{{ cid }}')">Save Note</button>
+    <span id="offSharedNoteFb_{{ cid }}" class="frag-fb"></span>
+  </div>
+</div>
+
+<div id="offPanel_pnote_{{ cid }}" class="frag-panel frag-panel-purple" style="display:none">
+  <p class="frag-panel-hint">Private — only you can see this.</p>
+  <div id="offPrivNotesList_{{ cid }}" class="frag-notes-list">
+    {% for note in notes %}{% if note.type == 'private' %}
+      <div class="frag-note frag-note-purple">
+        <span class="frag-note-meta">{{ note.created_at | localtime }}</span>
+        {{ note.content }}
+      </div>
+    {% endif %}{% endfor %}
+  </div>
+  <textarea id="offPrivNote_{{ cid }}" rows="3" maxlength="2000" class="frag-textarea"
+    placeholder="Private notes for your records only…"></textarea>
+  <div class="frag-panel-footer">
+    <button class="btn btn-small btn-primary" onclick="offSavePrivateNote('{{ cid }}')">Save Private Note</button>
+    <span id="offPrivNoteFb_{{ cid }}" class="frag-fb"></span>
+  </div>
+</div>
+
+<div id="offPanel_status_{{ cid }}" class="frag-panel frag-panel-gray" style="display:none">
+  <p class="frag-panel-hint">Update the status for this case.</p>
+  <select id="offStatus_{{ cid }}" class="frag-select">
+    <option value="">— select status —</option>
+    <option value="in_progress" {% if report.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+    <option value="referred"    {% if report.status == 'referred'    %}selected{% endif %}>Referred</option>
+    <option value="resolved"    {% if report.status == 'resolved'    %}selected{% endif %}>Resolved</option>
+  </select>
+  <div class="frag-panel-footer">
+    <button class="btn btn-small btn-primary" onclick="offSaveStatus('{{ cid }}')">Update Status</button>
+    <span id="offStatusFb_{{ cid }}" class="frag-fb"></span>
+  </div>
+</div>
+
+<div id="offPanel_close_{{ cid }}" class="frag-panel frag-panel-red" style="display:none">
+  <p class="frag-panel-hint">Provide a resolution summary. Admin must approve closure.</p>
+  <textarea id="offClosureNote_{{ cid }}" rows="3" maxlength="1000" class="frag-textarea"
+    placeholder="Describe how the case was resolved…"></textarea>
+  <div class="frag-panel-footer">
+    <button class="btn btn-small btn-danger" onclick="offRequestClosure('{{ cid }}')">Submit Closure Request</button>
+    <span id="offClosureFb_{{ cid }}" class="frag-fb"></span>
+  </div>
+</div>
+
+<div id="offPanel_file_{{ cid }}" class="frag-panel frag-panel-green" style="display:none">
+  <p class="frag-panel-hint">Attach a document or file to this case (PDF, DOCX, DOC, TXT, PNG, JPG).</p>
+  <div class="form-group">
+    <label class="frag-label-block">Select File</label>
+    <input type="file" id="offFile_{{ cid }}" accept=".pdf,.docx,.doc,.txt,.png,.jpg,.jpeg"
+      onchange="offUpdateFileLabel('{{ cid }}', this)" class="frag-file-input">
+    <span id="offFileLabelText_{{ cid }}" class="frag-file-hint">No file selected</span>
+  </div>
+  <div class="form-group">
+    <label class="frag-label-block">File Note <span class="frag-optional">(optional)</span></label>
+    <input type="text" id="offFileNote_{{ cid }}" maxlength="300" class="frag-input"
+      placeholder="Brief description of this file…">
+  </div>
+  <div class="frag-panel-footer">
+    <button class="btn btn-small btn-primary" onclick="offUploadFile('{{ cid }}')">Upload File</button>
+    <span id="offFileFb_{{ cid }}" class="frag-fb"></span>
+  </div>
+</div>
+
+<script>
+(function(){
+  var panels = ['msg','snote','pnote','status','close','file'];
+  window.offTab = function(cid, target) {
+    panels.forEach(function(p) {
+      var panel = document.getElementById('offPanel_' + p + '_' + cid);
+      var btn   = document.getElementById('offTab_'   + p + '_' + cid);
+      if (panel) panel.style.display = (p === target) ? 'block' : 'none';
+      if (btn)   btn.className = 'btn btn-small ' + (p === target ? 'btn-primary' : 'btn-secondary');
+    });
+  };
+  window.offSaveStatus = function(cid) {
+    var select   = document.getElementById('offStatus_' + cid);
+    var feedback = document.getElementById('offStatusFb_' + cid);
+    var status   = select ? select.value : '';
+    if (!status) { showFeedback(feedback, 'Please choose a status.', 'error'); return; }
+    var fd = new FormData();
+    fd.append('case_id', cid); fd.append('status', status);
+    fetch('/officer/case/update-status', { method:'POST', body:fd })
+      .then(function(r){ return r.json(); })
+      .then(function(d){ showFeedback(feedback, d.success ? 'Status updated.' : (d.error || 'Failed.'), d.success ? 'success' : 'error'); })
+      .catch(function(){ showFeedback(feedback, 'Network error.', 'error'); });
+  };
+})();
+</script>
+{% endif %}
+
+
+{% if role == 'support_counsellor' %}
+<hr class="frag-divider">
+
+{% if report.assigned_counsellor == session.user.username and not report.get('counsellor_accepted') %}
+<div class="frag-panel frag-panel-blue">
+  <strong>New Assignment</strong>
+  <p class="frag-panel-hint">Accept this case to begin providing support.</p>
+  <button id="accept-btn-{{ cid }}" class="btn btn-small btn-primary" onclick="fragAcceptCase('{{ cid }}')">Accept &amp; Begin Support</button>
+</div>
+{% endif %}
+
+<div class="frag-tabs">
+  {% if report.contact %}
+  <button onclick="fragTab('{{ cid }}','contact')" id="fragTab_contact_{{ cid }}" class="btn btn-small btn-primary">Contact Survivor</button>
+  {% endif %}
+  <button onclick="fragTab('{{ cid }}','note')"   id="fragTab_note_{{ cid }}"   class="btn btn-small {% if report.contact %}btn-secondary{% else %}btn-primary{% endif %}">Private Note</button>
+  <button onclick="fragTab('{{ cid }}','status')" id="fragTab_status_{{ cid }}" class="btn btn-small btn-secondary">Status</button>
+  <button onclick="fragTab('{{ cid }}','close')"  id="fragTab_close_{{ cid }}"  class="btn btn-small btn-secondary">Closure</button>
+</div>
+
+{% if not report.contact %}
+<div class="frag-notice">This survivor did not provide contact details. Support is limited to case notes, status updates, and closure requests.</div>
+{% endif %}
+
+{% if report.contact %}
+<div id="fragPanel_contact_{{ cid }}" class="frag-panel frag-panel-green">
+  <p class="frag-panel-hint"><strong>Survivor-provided contact details</strong></p>
+  <div class="frag-contact-value">{{ report.contact }}</div>
+  <p class="frag-panel-hint">Reach out using the details above. Log the outcome below — saved as a private note visible only to you.</p>
+  <textarea id="fragContactLog_{{ cid }}" rows="3" maxlength="2000" class="frag-textarea"
+    placeholder="e.g. Called survivor at 10:30 — no answer, left voicemail. Will retry tomorrow."></textarea>
+  <div class="frag-panel-footer">
+    <button class="btn btn-small btn-primary" onclick="fragLogContact('{{ cid }}')">Save Contact Log</button>
+    <span id="fragContactFb_{{ cid }}" class="frag-fb"></span>
+  </div>
+</div>
+{% endif %}
+
+<div id="fragPanel_note_{{ cid }}" class="frag-panel frag-panel-purple" style="display:none">
+  <p class="frag-panel-hint">Private — only you can see these notes.</p>
+  <div class="frag-notes-list">
+    {% for note in notes %}{% if note.type == 'counsellor' %}
+      <div class="frag-note frag-note-purple">
+        <span class="frag-note-meta">{{ note.author }} · {{ note.created_at | localtime }}</span>
+        {{ note.content }}
+      </div>
+    {% endif %}{% endfor %}
+  </div>
+  <textarea id="fragPrivateNote_{{ cid }}" rows="3" maxlength="2000" class="frag-textarea"
+    placeholder="Session notes, observations, follow-up actions…"></textarea>
+  <div class="frag-panel-footer">
+    <button class="btn btn-small btn-primary" onclick="fragSavePrivateNote('{{ cid }}')">Save Note</button>
+    <span id="fragPrivateNoteFeedback_{{ cid }}" class="frag-fb"></span>
+  </div>
+</div>
+
+<div id="fragPanel_status_{{ cid }}" class="frag-panel frag-panel-gray" style="display:none">
+  <p class="frag-panel-hint">Update the status for this case.</p>
+  <select id="fragStatus_{{ cid }}" class="frag-select">
+    <option value="">— select status —</option>
+    <option value="in_progress" {% if report.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+    <option value="referred"    {% if report.status == 'referred'    %}selected{% endif %}>Referred</option>
+    <option value="resolved"    {% if report.status == 'resolved'    %}selected{% endif %}>Resolved</option>
+  </select>
+  <div class="frag-panel-footer">
+    <button class="btn btn-small btn-primary" onclick="fragSaveStatus('{{ cid }}')">Update Status</button>
+    <span id="fragStatusFeedback_{{ cid }}" class="frag-fb"></span>
+  </div>
+</div>
+
+<div id="fragPanel_close_{{ cid }}" class="frag-panel frag-panel-red" style="display:none">
+  <p class="frag-panel-hint">Provide a resolution summary. Admin must approve closure.</p>
+  <textarea id="fragClosureNote_{{ cid }}" rows="3" maxlength="1000" class="frag-textarea"
+    placeholder="Summarise support provided and outcomes achieved…"></textarea>
+  <div class="frag-panel-footer">
+    <button class="btn btn-small btn-danger" onclick="fragRequestClosure('{{ cid }}')">Submit Closure Request</button>
+    <span id="fragClosureFb_{{ cid }}" class="frag-fb"></span>
+  </div>
+</div>
+
+<script>
+(function(){
+  var panels = ['contact','note','status','close'];
+  window.fragTab = function(cid, target) {
+    panels.forEach(function(p) {
+      var panel = document.getElementById('fragPanel_' + p + '_' + cid);
+      var btn   = document.getElementById('fragTab_'   + p + '_' + cid);
+      if (panel) panel.style.display = (p === target) ? 'block' : 'none';
+      if (btn)   btn.className = 'btn btn-small ' + (p === target ? 'btn-primary' : 'btn-secondary');
+    });
+  };
+  window.fragLogContact = function(cid) {
+    var textarea = document.getElementById('fragContactLog_' + cid);
+    var feedback = document.getElementById('fragContactFb_' + cid);
+    var note = textarea ? textarea.value.trim() : '';
+    if (!note) { showFeedback(feedback, 'Please write a contact log entry.', 'error'); return; }
+    var fd = new FormData();
+    fd.append('case_id', cid); fd.append('content', '[Contact Log] ' + note); fd.append('type', 'counsellor');
+    fetch('/counsellor/case/add-note', { method:'POST', body:fd })
+      .then(function(r){ return r.json(); })
+      .then(function(d){ if (d.success) { showFeedback(feedback,'Contact log saved.','success'); textarea.value=''; } else { showFeedback(feedback, d.error||'Failed.','error'); } })
+      .catch(function(){ showFeedback(feedback,'Network error.','error'); });
+  };
+  window.fragRequestClosure = function(cid) {
+    var textarea = document.getElementById('fragClosureNote_' + cid);
+    var feedback = document.getElementById('fragClosureFb_' + cid);
+    var note = textarea ? textarea.value.trim() : '';
+    if (!note) { showFeedback(feedback,'Please provide a resolution summary.','error'); return; }
+    var fd = new FormData(); fd.append('case_id', cid); fd.append('note', note);
+    fetch('/counsellor/case/request-closure', { method:'POST', body:fd })
+      .then(function(r){ return r.json(); })
+      .then(function(d){ showFeedback(feedback, d.success ? 'Closure request submitted.' : (d.error||'Failed.'), d.success ? 'success' : 'error'); })
+      .catch(function(){ showFeedback(feedback,'Network error.','error'); });
+  };
+})();
+</script>
+{% endif %}
+
+
+<hr class="frag-divider">
+<h3 class="frag-section-title">Case Messages</h3>
+<div id="fragmentMessages" class="frag-msg-list">
+  {% if messages %}
+    {% for msg in messages %}
+      <div class="frag-msg {% if msg.sender_role == 'survivor' %}frag-msg-survivor{% elif msg.internal %}frag-msg-internal{% else %}frag-msg-staff{% endif %}">
+        <div class="frag-msg-meta">{{ msg.sender_name }}{% if msg.internal %} — internal note{% endif %} · {{ msg.created_at | localtime }}</div>
+        {{ msg.message }}
+      </div>
+    {% endfor %}
+  {% else %}
+    <p class="frag-empty">No messages yet.</p>
+  {% endif %}
+</div>
+
+{% if notes %}
+<h3 class="frag-section-title">Case Notes</h3>
+<div class="frag-notes-scroll">
+  {% for note in notes %}
+    <div class="frag-note frag-note-amber">
+      <div class="frag-note-meta">{{ note.author }} ({{ note.type }}) · {{ note.created_at | localtime }}</div>
+      {{ note.content }}
+    </div>
+  {% endfor %}
+</div>
+{% endif %}

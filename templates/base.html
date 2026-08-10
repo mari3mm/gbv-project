@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}USIKIMYE — GBV Reporting System{% endblock %}</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}">
+    {% block extra_css %}{% endblock %}
+    <script src="{{ url_for('static', filename='js/core.js') }}" defer></script>
+</head>
+<body>
+
+<a href="#main-content" class="skip-link">Skip to main content</a>
+
+<div class="emergency-banner">
+    In immediate danger? Call <strong>999</strong> or <strong>1195</strong> (GBV Hotline) &mdash;
+    <a href="{{ url_for('public.support') }}">All emergency contacts</a>
+</div>
+
+<nav class="navbar">
+    <a href="{{ url_for('public.index') }}" class="navbar-brand">USIKIMYE</a>
+    <button class="navbar-toggle" id="navToggle" aria-label="Toggle menu"></button>
+    <ul class="navbar-nav" id="navLinks">
+        <li><a href="{{ url_for('public.index') }}" class="{% if request.endpoint == 'public.index' %}active{% endif %}">Home</a></li>
+        <li><a href="{{ url_for('case.report') }}" class="{% if request.endpoint == 'case.report' %}active{% endif %}">Report</a></li>
+        <li><a href="{{ url_for('case.followup') }}" class="{% if request.endpoint == 'case.followup' %}active{% endif %}">Track Case</a></li>
+        <li><a href="{{ url_for('forum.forum') }}" class="{% if request.endpoint == 'forum.forum' %}active{% endif %}">Community</a></li>
+        <li><a href="{{ url_for('public.awareness') }}" class="{% if request.endpoint == 'public.awareness' %}active{% endif %}">Awareness</a></li>
+        <li><a href="{{ url_for('public.support') }}" class="{% if request.endpoint == 'public.support' %}active{% endif %}">Get Help</a></li>
+        {% if session.user %}
+            <li class="nav-user-dropdown">
+                <button class="nav-user-btn" id="navUserBtn" aria-haspopup="true" aria-expanded="false">
+                    {% if session.user.avatar %}
+                        <img src="{{ url_for('uploaded_file', filename=session.user.avatar) }}"
+                             alt="" class="nav-user-avatar-img"
+                             class="nav-avatar-img"
+                             onerror="this.remove();document.getElementById('navInitials').style.display='inline-flex';">
+                        <span class="nav-user-avatar hidden" id="navInitials">{{ session.user.username[0].upper() }}</span>
+                    {% else %}
+                        <span class="nav-user-avatar">{{ session.user.username[0].upper() }}</span>
+                    {% endif %}
+                    <span class="nav-user-name">{{ session.user.username }}</span>
+                    <span class="nav-user-caret">▾</span>
+                </button>
+                <div class="nav-user-menu hidden" id="navUserMenu">
+                    <div class="nav-user-info">
+                        <span class="nav-user-info-name">{{ session.user.full_name or session.user.username }}</span>
+                        <span class="nav-user-info-role">{{ session.user.role | replace('_', ' ') | title }}</span>
+                    </div>
+                    <a href="{{ url_for('auth.dashboard') }}" class="nav-user-item">
+                        <span></span> My Dashboard
+                    </a>
+                    <a href="{{ url_for('auth.profile') }}" class="nav-user-item">
+                        <span></span> My Profile
+                    </a>
+                    <div class="nav-user-divider"></div>
+                    <a href="{{ url_for('auth.logout') }}" class="nav-user-item nav-user-logout">
+                        <span></span> Log out
+                    </a>
+                </div>
+            </li>
+        {% else %}
+            <li><a href="{{ url_for('auth.login') }}" class="btn-staff-login">Staff Login</a></li>
+        {% endif %}
+    </ul>
+</nav>
+
+<div class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}{% for category, message in messages %}
+            <div class="alert alert-{{ category }} mt-2">{{ message }}</div>
+        {% endfor %}{% endif %}
+    {% endwith %}
+</div>
+
+<main id="main-content" class="main-content">
+    {% block content %}{% endblock %}
+</main>
+
+<footer>
+    <p>&copy; 2026 USIKIMYE</p>
+    <p>
+        <a href="{{ url_for('public.support') }}">Emergency Contacts</a> &nbsp;|&nbsp;
+        <a href="{{ url_for('public.awareness') }}">Awareness</a> &nbsp;|&nbsp;
+        <a href="{{ url_for('case.report') }}">Report Incident</a>
+    </p>
+</footer>
+
+<!-- Emergency Exit -->
+<button class="exit-btn"
+    onclick="quickExit()"
+    title="Quick Exit — leaves this site immediately"
+    aria-label="Quick exit: leave this site now">Quick Exit</button>
+
+<script>
+    // Quick Exit: replaces current page with Google and clears browser history entry.
+    // This runs on the button click AND when Escape is pressed anywhere on the page.
+    function quickExit() {
+        window.location.replace('https://www.google.com');
+    }
+    window.quickExit = quickExit;
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            // Only trigger quick-exit if no modal or dropdown is open
+            var anyModalOpen = document.querySelector(
+                '.modal:not(.hidden), .su-modal-bg:not(.hidden), [id$="Modal"]:not(.hidden)'
+            );
+            var dropOpen = document.getElementById('navUserMenu') &&
+                           !document.getElementById('navUserMenu').classList.contains('hidden');
+            if (!anyModalOpen && !dropOpen) {
+                quickExit();
+            }
+        }
+    });
+</script>
+
+{% block extra_js %}{% endblock %}
+</body>
+</html>

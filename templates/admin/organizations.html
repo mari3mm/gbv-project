@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Partner Organizations — USIKIMYE Admin{% endblock %}
+
+{% block content %}
+<div class="admin-container">
+
+  <div class="dashboard-header">
+    <div class="header-content">
+      <h1>Partner Organizations</h1>
+      <p class="role-note">Manage external partner organizations with system access.</p>
+    </div>
+    <div class="header-actions">
+      <a href="{{ url_for('auth.admin_users') }}" class="btn btn-primary">+ Add Organization</a>
+      <a href="{{ url_for('auth.dashboard') }}"   class="btn btn-secondary">Dashboard</a>
+    </div>
+  </div>
+
+  <div class="search-bar">
+    <input type="text" id="searchInput" onkeyup="filterOrgs()"
+      placeholder="Search by name, type, or country" class="form-control">
+    <span class="search-count" id="countLabel">{{ organizations|length }} organizations</span>
+  </div>
+
+  {% if organizations %}
+  <div id="orgsGrid" class="org-grid">
+    {% for org in organizations %}
+    <div class="org-card" data-search="{{ (org.full_name ~ ' ' ~ (org.area_of_profession or '') ~ ' ' ~ (org.nationality or ''))|lower }}">
+      <div class="org-card-header">
+        <div class="org-avatar">{{ (org.full_name or org.username)[0]|upper }}</div>
+        <div>
+          <div class="org-name">{{ org.full_name or org.username }}</div>
+          <div class="org-username">@{{ org.username }}</div>
+        </div>
+        <span class="badge badge-success ml-1">Active</span>
+      </div>
+      <div class="org-details">
+        {% if org.email    %}<div class="org-row"><span class="org-label">Email</span>  <span>{{ org.email }}</span></div>{% endif %}
+        {% if org.area_of_profession %}<div class="org-row"><span class="org-label">Type</span> <span>{{ org.area_of_profession }}</span></div>{% endif %}
+        {% if org.nationality %}<div class="org-row"><span class="org-label">Region</span><span>{{ org.nationality }}</span></div>{% endif %}
+        {% if org.staff_id %}<div class="org-row"><span class="org-label">Reg. No.</span><span>{{ org.staff_id }}</span></div>{% endif %}
+        <div class="org-row"><span class="org-label">Joined</span><span>{{ org.created_at|localtime('%b %d, %Y') if org.created_at else '' }}</span></div>
+      </div>
+      <div class="org-actions">
+        <a href="{{ url_for('auth.admin_edit_org', org_username=org.username) }}" class="btn btn-small btn-secondary">Edit</a>
+        <button onclick="deleteOrg('{{ org.username }}', '{{ org.full_name or org.username }}')" class="btn btn-small btn-danger">Remove</button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% else %}
+  <div class="empty-state">
+    <p>No partner organizations registered yet.</p>
+    <a href="{{ url_for('auth.admin_users') }}" class="btn btn-primary mt-4">Register First Organization</a>
+  </div>
+  {% endif %}
+
+  <div id="actionMsg" class="alert hidden mt-4"></div>
+</div>
+{% block extra_js %}<script src="{{ url_for('static', filename='js/admin.js') }}"></script>{% endblock %}
+{% endblock %}

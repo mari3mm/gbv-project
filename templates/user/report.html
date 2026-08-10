@@ -1,0 +1,338 @@
+{% extends "base.html" %}
+{% block title %}Report an Incident — USIKIMYE{% endblock %}
+
+{% block content %}
+<div class="pub-page">
+<div class="pub-two-col flip">
+
+  <aside class="pub-sticky">
+    <div class="side-card side-card-danger">
+      <h3>In immediate danger?</h3>
+      <p><strong>999</strong> — Police &amp; Emergency</p>
+      <p><strong>1195</strong> — GBV Hotline, free 24/7</p>
+    </div>
+    <div class="side-card">
+      <h3>What happens next</h3>
+      <ol>
+        <li>Submit this form — about 3 minutes.</li>
+        <li>You get a Case ID and PIN — save them.</li>
+        <li>A case officer reviews within 24 hours.</li>
+        <li>A counsellor may be assigned to contact you.</li>
+        <li>Track progress any time with your Case ID.</li>
+      </ol>
+    </div>
+    <div class="side-card">
+      <h3>Your privacy</h3>
+      <p>You can report completely anonymously. Your details are only shared with staff you choose to allow access to.</p>
+      <p>Use the Quick Exit button at any time to leave instantly.</p>
+    </div>
+  </aside>
+
+  <main>
+    <div id="rptErr" class="rpt-err"></div>
+
+    <div id="rptSuccess" class="rpt-success">
+      <div class="rpt-success-icon">&#10003;</div>
+      <h2>Report Submitted</h2>
+      <p class="pub-lead">Your report has been received and will be reviewed by a case officer within 24 hours.</p>
+      <div class="cred-box">
+        <div class="cred-row">
+          <div class="cred-label">Case ID</div>
+          <div class="cred-val" id="resCaseId"></div>
+        </div>
+        <div class="cred-row">
+          <div class="cred-label">Your PIN</div>
+          <div class="cred-val" id="resPin"></div>
+        </div>
+      </div>
+      <div class="rpt-warn">Write these down now or download them. They will not be shown again.</div>
+      <div class="rpt-actions">
+        <button class="btn btn-primary" onclick="downloadPin()">Download Credentials</button>
+        <a href="{{ url_for('case.followup') }}" class="btn btn-secondary">Track My Case</a>
+      </div>
+    </div>
+
+    <div id="rptFormCard" class="rpt-card">
+      <h1>Report an Incident</h1>
+      <p class="pub-lead">Your report is confidential. You can stay completely anonymous. Fill in only what you feel comfortable sharing.</p>
+
+      <form id="rptForm">
+
+        <div class="rpt-section">
+          <div class="rpt-section-title">What happened</div>
+          <div class="form-group">
+            <label class="form-label" for="description">Describe the incident <span class="text-danger">*</span></label>
+            <textarea name="description" id="description" class="form-control rpt-textarea" rows="6" required maxlength="10000"
+              placeholder="Describe what happened. Take your time. You do not need to include any details you are not comfortable sharing."
+              oninput="updateCharCount(this)"></textarea>
+            <small id="descCharCount" style="color:#888;font-size:12px;">0 / 10,000 characters</small>
+          </div>
+          <div class="rpt-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="gbv_type">Type of violence</label>
+              <select name="gbv_type" id="gbv_type" class="form-control">
+                <option value="Not specified">Prefer not to say / Not sure</option>
+                <option value="Physical">Physical Violence</option>
+                <option value="Sexual">Sexual Violence</option>
+                <option value="Emotional">Emotional / Psychological</option>
+                <option value="Economic">Economic / Financial</option>
+                <option value="Online">Online / Digital Abuse</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="reportingFor">I am reporting for</label>
+              <select name="reporting_for" id="reportingFor" class="form-control">
+                <option value="self">Myself</option>
+                <option value="other">Someone else</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group" id="relationRow" style="display:none">
+            <label class="form-label" for="victim_relation">Your relation to the person</label>
+            <input type="text" name="victim_relation" id="victim_relation" class="form-control"
+              placeholder="e.g. friend, family member, colleague">
+          </div>
+        </div>
+
+        <div class="rpt-section">
+          <div class="rpt-section-title">When &amp; where</div>
+          <div class="rpt-grid-3">
+            <div class="form-group">
+              <label class="form-label" for="county">County</label>
+              <input type="text" name="county" id="county" class="form-control" placeholder="e.g. Nairobi">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="sub_county">Sub-County</label>
+              <input type="text" name="sub_county" id="sub_county" class="form-control" placeholder="e.g. Westlands">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="incident_date">Date of incident</label>
+              <input type="date" name="incident_date" id="incident_date" class="form-control">
+            </div>
+          </div>
+        </div>
+
+        <div class="rpt-section">
+          <div class="rpt-section-title">How urgent is this?</div>
+          <div class="choice-grid-2">
+            <label class="choice-card risk-low selected">
+              <input type="radio" name="risk_level" value="Low" checked>
+              <span class="choice-title">Low</span>
+              <span class="choice-desc">I am currently safe</span>
+            </label>
+            <label class="choice-card risk-medium">
+              <input type="radio" name="risk_level" value="Medium">
+              <span class="choice-title">Medium</span>
+              <span class="choice-desc">Concerned but not in immediate danger</span>
+            </label>
+            <label class="choice-card risk-high">
+              <input type="radio" name="risk_level" value="High">
+              <span class="choice-title">High</span>
+              <span class="choice-desc">I need help soon</span>
+            </label>
+            <label class="choice-card risk-emg">
+              <input type="radio" name="risk_level" value="Emergency">
+              <span class="choice-title">Emergency</span>
+              <span class="choice-desc">I am in immediate danger — call 999 now</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="rpt-section">
+          <div class="rpt-section-title">Privacy &amp; contact</div>
+          <div class="form-group">
+            <label class="form-label">Reporting mode</label>
+            <div class="choice-grid-3">
+              <label class="choice-card selected">
+                <input type="radio" name="reporting_mode" value="anonymous" checked>
+                <span class="choice-title">Anonymous</span>
+                <span class="choice-desc">Your details will not be shared with anyone</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="reporting_mode" value="confidential">
+                <span class="choice-title">Confidential</span>
+                <span class="choice-desc">Share only with your assigned staff</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="reporting_mode" value="full">
+                <span class="choice-title">Full Disclosure</span>
+                <span class="choice-desc">I consent to my details being used for follow-up</span>
+              </label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="contact">Contact details <span class="form-optional">(optional)</span></label>
+            <input type="text" name="contact" id="contact" class="form-control"
+              placeholder="Phone, email, or safe way to reach you — leave blank to stay anonymous">
+            <span class="form-hint">If provided, a support counsellor may reach out to you directly.</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="survivor_email">Email address for your case receipt <span class="form-optional">(optional)</span></label>
+            <input type="email" name="survivor_email" id="survivor_email" class="form-control"
+              placeholder="you@example.com — we will send your Case ID and PIN here">
+            <span class="form-hint">Only used to send your Case ID and PIN. We will never share it.</span>
+          </div>
+        </div>
+
+        <div class="rpt-section">
+          <div class="rpt-section-title">Evidence <span class="form-optional">(optional)</span></div>
+          <div class="upload-zone" onclick="document.getElementById('evFile').click()">
+            <input type="file" id="evFile" name="evidence" class="upload-input"
+              accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onchange="showFile(this)">
+            <div class="upload-label">
+              <p class="upload-text">Click to attach a file</p>
+              <p class="upload-hint" id="fileName">PDF, JPG, PNG, DOC &mdash; Max 10 MB</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="rpt-section rpt-consent-section">
+          <div class="rpt-section-title">Consent &amp; confirmation</div>
+          <div class="consent-block">
+            <label class="consent-row" id="consentLabel">
+              <input type="checkbox" id="consentCheck" onchange="toggleSubmit()">
+              <span class="consent-text">
+                I confirm that the information I have provided is truthful to the best of my knowledge.
+                I understand that my report will be reviewed by trained staff and that I may be contacted
+                if I have provided contact details. I consent to this information being used to support
+                my case.
+              </span>
+            </label>
+            <p id="consentError" class="consent-error" style="display:none">
+              You must read and accept the statement above before submitting.
+            </p>
+          </div>
+        </div>
+
+        <button type="button" id="submitBtn" class="btn btn-primary btn-block" onclick="submitReport()" disabled>
+          Submit Report Securely
+        </button>
+        <p class="rpt-submit-note">Your submission is encrypted and handled by trained professionals.</p>
+
+      </form>
+    </div>
+  </main>
+
+</div>
+</div>
+
+<script>
+document.getElementById('reportingFor').addEventListener('change', function() {
+  document.getElementById('relationRow').style.display = this.value === 'other' ? '' : 'none';
+});
+
+document.querySelectorAll('.choice-card input[type="radio"]').forEach(function(r) {
+  r.addEventListener('change', function() {
+    var name = this.name;
+    document.querySelectorAll('.choice-card input[name="' + name + '"]').forEach(function(o) {
+      o.closest('.choice-card').classList.remove('selected');
+    });
+    this.closest('.choice-card').classList.add('selected');
+  });
+});
+
+function toggleSubmit() {
+  var checked = document.getElementById('consentCheck').checked;
+  var btn = document.getElementById('submitBtn');
+  var err = document.getElementById('consentError');
+  btn.disabled = !checked;
+  err.style.display = 'none';
+  document.getElementById('consentLabel').classList.toggle('consent-row-checked', checked);
+}
+
+function showFile(input) {
+  if (input.files && input.files[0]) {
+    document.getElementById('fileName').textContent = input.files[0].name;
+  }
+}
+
+var _cid = '', _pin = '';
+
+function updateCharCount(ta) {
+  var el = document.getElementById('descCharCount');
+  if (el) el.textContent = ta.value.length.toLocaleString() + ' / 10,000 characters';
+}
+
+function submitReport() {
+  var err = document.getElementById('rptErr');
+  err.style.display = 'none';
+
+  // Frontend validation — catch obvious problems before hitting the server.
+  var desc = (document.getElementById('description').value || '').trim();
+  if (desc.length === 0) {
+    err.innerHTML = '<p>Please describe what happened before submitting.</p>';
+    err.style.display = 'block';
+    document.getElementById('description').focus();
+    window.scrollTo(0, 0);
+    return;
+  }
+  if (desc.length > 10000) {
+    err.innerHTML = '<p>Your description is too long (maximum 10,000 characters). Please shorten it.</p>';
+    err.style.display = 'block';
+    document.getElementById('description').focus();
+    window.scrollTo(0, 0);
+    return;
+  }
+  var contact = (document.getElementById('contact') ? document.getElementById('contact').value : '').trim();
+  if (contact.length > 200) {
+    err.innerHTML = '<p>Contact details are too long (maximum 200 characters).</p>';
+    err.style.display = 'block';
+    window.scrollTo(0, 0);
+    return;
+  }
+  var file = document.getElementById('evidence') ? document.getElementById('evidence').files[0] : null;
+  if (file && file.size > 10 * 1024 * 1024) {
+    err.innerHTML = '<p>Evidence file is too large. Maximum allowed size is 10 MB.</p>';
+    err.style.display = 'block';
+    window.scrollTo(0, 0);
+    return;
+  }
+
+  if (!document.getElementById('consentCheck').checked) {
+    document.getElementById('consentError').style.display = 'block';
+    document.getElementById('consentLabel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+
+  var btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.textContent = 'Submitting...';
+
+  fetch('/report', { method: 'POST', body: new FormData(document.getElementById('rptForm')) })
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    if (d.success) {
+      _cid = d.case_id; _pin = d.pin || '';
+      document.getElementById('resCaseId').textContent = d.case_id;
+      document.getElementById('resPin').textContent    = d.pin || '—';
+      document.getElementById('rptFormCard').style.display = 'none';
+      document.getElementById('rptSuccess').style.display  = 'block';
+      window.scrollTo(0, 0);
+    } else {
+      btn.disabled = false;
+      btn.textContent = 'Submit Report Securely';
+      err.innerHTML = (d.errors || [d.error || 'Something went wrong. Please try again.']).map(function(e) {
+        return '<p>' + e + '</p>';
+      }).join('');
+      err.style.display = 'block';
+      window.scrollTo(0, 0);
+    }
+  })
+  .catch(function() {
+    btn.disabled = false;
+    btn.textContent = 'Submit Report Securely';
+    err.innerHTML = '<p>Network error. Please check your connection and try again.</p>';
+    err.style.display = 'block';
+  });
+}
+
+function downloadPin() {
+  var txt = 'USIKIMYE GBV Case Management System\n====\nCase ID : ' + _cid + '\nPIN     : ' + _pin + '\n\nTrack your case at: ' + location.origin + '/followup\n\nEmergency contacts:\n  Police & Emergency : 999\n  GBV Hotline (free) : 1195\n';
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' }));
+  a.download = 'case-' + _cid + '.txt';
+  a.click();
+}
+</script>
+{% endblock %}

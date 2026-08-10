@@ -1,0 +1,100 @@
+{# Staff Direct Messaging — polished compose bar #}
+<div class="simple-inbox" id="simpleInbox">
+
+    {% if session.user.role in ['case_officer', 'support_counsellor'] %}
+    <div class="frag-notice">
+        <strong>Messaging Partner Organisations:</strong>
+        Use the <em>"Request Org Message"</em> panel below to send information to a partner organisation.
+    </div>
+    {% endif %}
+
+    <!-- Recipient picker -->
+    <div class="si-toolbar">
+        <div>
+            <label class="si-label">Message a colleague:</label>
+            <select id="siRecipient" onchange="siSelectRecipient()" class="si-select">
+                <option value="">— select colleague —</option>
+                {% for staff in all_staff %}
+                {% if staff.username != session.user.username %}
+                <option value="{{ staff.username }}"
+                        data-name="{{ staff.full_name or staff.username }}">
+                    {{ staff.full_name or staff.username }}
+                    &nbsp;·&nbsp;{{ staff.role.replace('_',' ').title() }}
+                    &nbsp;[{{ staff.staff_id }}]
+                </option>
+                {% endif %}
+                {% endfor %}
+            </select>
+        </div>
+        <span id="siStatus" class="si-status"></span>
+    </div>
+
+    <!-- Message thread -->
+    <div class="si-messages" id="siMessages">
+        <p class="si-hint">Select a colleague above to view or start a conversation.</p>
+    </div>
+
+    <!-- Compose bar -->
+    <div class="si-compose hidden" id="siCompose">
+        <div class="si-compose-inner">
+            <textarea id="siText"
+                      maxlength="1000"
+                      placeholder="Type a message…"
+                      rows="1"
+                      oninput="siHandleInput(this)"></textarea>
+            <button class="si-send-btn" id="siSendBtn" onclick="siSend()" title="Send (Enter)" disabled>
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                </svg>
+            </button>
+        </div>
+        <div class="si-compose-meta">
+            <span>Enter to send &nbsp;·&nbsp; Shift+Enter for new line</span>
+            <span class="si-char-count" id="siCharCount">0 / 1000</span>
+        </div>
+    </div>
+
+</div>
+
+<!-- Request Org Message (case officer / counselor only) -->
+{% if session.user.role in ['case_officer', 'support_counsellor'] %}
+<div class="mt-2 rounded-lg border overflow-hidden">
+    <div class="card-purple">
+        <strong class="text-sm text-gray">Request Message to Partner Organisation</strong>
+    </div>
+    <div class="p-1-flex">
+        <p class="text-gray">
+            Select a partner organisation and compose a message to send directly.
+        </p>
+        <div>
+            <label class="text-sm">Partner Organisation</label>
+            <select id="relayOrgSelect" class="form-select">
+                <option value="">— select org —</option>
+                {% for staff in all_staff %}
+                {% if staff.role == 'partner_org' %}
+                <option value="{{ staff.username }}">{{ staff.full_name or staff.username }} [{{ staff.staff_id }}]</option>
+                {% endif %}
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="text-sm">Related Case ID <span class="text-light-gray">(optional)</span></label>
+            <input type="text" id="relayCaseId" placeholder="e.g. GBV-2024-0042" class="form-input">
+        </div>
+        <div>
+            <label class="text-sm">Message</label>
+            <textarea id="relayMsgText" rows="4" maxlength="2000"
+                placeholder="Message to forward to the partner organisation…"
+                class="form-textarea"></textarea>
+        </div>
+        <div id="relayFeedback" class="text-sm"></div>
+        <div>
+            <button class="btn btn-primary" onclick="submitRelayRequest()">
+                Submit to Admin for Approval
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Inline script extracted to external JS file -->
+{% endif %}

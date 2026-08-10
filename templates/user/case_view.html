@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Your Case — USIKIMYE{% endblock %}
+
+{% block content %}
+<div class="pub-page">
+
+  <div class="case-header">
+    <div>
+      <p class="breadcrumb-link"><a href="{{ url_for('case.followup') }}">← Case Lookup</a></p>
+      <h1>Your Case</h1>
+    </div>
+    <div class="case-id-row">
+      <span class="case-id-mono">{{ case_data.report.case_id }}</span>
+      {% set s = case_data.report.status %}
+      <span class="status-badge
+        {% if s == 'closed' or s == 'resolved' %}status-resolved
+        {% elif s == 'in_progress' or s == 'referred' %}status-in-progress
+        {% else %}status-assigned{% endif %}">
+        {{ s | replace('_', ' ') | title }}
+      </span>
+    </div>
+  </div>
+
+  <div class="cv-layout">
+
+    <div>
+      <div class="cv-card">
+        <h2>Messages from Support Team</h2>
+        {% if case_data.messages %}
+          <div class="cv-messages">
+            {% for msg in case_data.messages %}
+            <div class="cv-msg {% if msg.sender_role == 'survivor' %}mine{% else %}theirs{% endif %}">
+              <p class="cv-msg-meta"><strong>{{ msg.sender_name }}</strong> &middot; {{ msg.created_at | localtime }}</p>
+              <p class="cv-msg-body">{{ msg.message }}</p>
+            </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-muted text-sm mb-4">No messages yet. The support team will respond here once your case is reviewed.</p>
+        {% endif %}
+        <div id="msgErr" class="rpt-err"></div>
+        <div class="cv-msg-input">
+          <input type="text" id="msgInput" placeholder="Type a message to the support team...">
+          <button onclick="sendMsg()" class="btn btn-primary btn-small">Send</button>
+        </div>
+      </div>
+    </div>
+
+    <aside class="pub-sticky">
+      <div class="cv-card">
+        <h2>Case Details</h2>
+        <dl class="cv-detail">
+          <div class="cv-detail-row"><dt>Type</dt><dd>{{ case_data.report.gbv_type or 'Not specified' }}</dd></div>
+          <div class="cv-detail-row"><dt>Submitted</dt><dd>{{ case_data.report.created_at | localtime }}</dd></div>
+          {% if case_data.report.county %}
+          <div class="cv-detail-row"><dt>County</dt><dd>{{ case_data.report.county }}</dd></div>
+          {% endif %}
+          {% if case_data.report.risk_level %}
+          <div class="cv-detail-row"><dt>Urgency</dt><dd>{{ case_data.report.risk_level }}</dd></div>
+          {% endif %}
+        </dl>
+      </div>
+      <div class="cv-card">
+        <h2>Your Report</h2>
+        <p class="cv-report-text">{{ case_data.report.description }}</p>
+      </div>
+    </aside>
+
+  </div>
+</div>
+
+<script>
+function sendMsg() {
+  var input = document.getElementById('msgInput');
+  var err   = document.getElementById('msgErr');
+  err.style.display = 'none';
+  if (!input.value.trim()) { err.innerHTML = '<p>Please type a message first.</p>'; err.style.display = 'block'; return; }
+  var fd = new FormData(); fd.append('message', input.value.trim());
+  fetch('/case/message', { method: 'POST', body: fd })
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    if (d.success) location.reload();
+    else { err.innerHTML = '<p>' + (d.error || 'Failed.') + '</p>'; err.style.display = 'block'; }
+  });
+}
+</script>
+{% endblock %}

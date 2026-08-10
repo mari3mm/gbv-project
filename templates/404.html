@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Page Not Found — USIKIMYE{% endblock %}
+
+
+
+{% block content %}
+<div class="error-page-wrapper">
+
+    <div class="error-icon">404</div>
+
+    <h1 class="error-title">Page Not Found</h1>
+
+    <p class="error-message">
+        The page you're looking for doesn't exist or may have been moved.
+        If you were following a link, please let an administrator know.
+    </p>
+
+    <div class="error-actions">
+        <a href="{{ url_for('public.index') }}" class="btn btn-primary"> Back to Home</a>
+        {% if session.user %}
+        <a href="{{ url_for('auth.dashboard') }}" class="btn btn-secondary">Go to Dashboard</a>
+        {% endif %}
+    </div>
+
+</div>
+{% endblock %}
